@@ -29,6 +29,14 @@ export interface Member {
   updatedAt: string;
   /** ★ 탈퇴한 때(2026-11-16 · sg-api members.withdrawn_at — 통계는 그 기간에 회원이던 사람만) · 탈퇴 안 했으면 null. */
   withdrawnAt?: string | null;
+  /** ★ 상태 이력(2026-11-30 · sg-api member_status_periods) — [startedAt, endedAt) 동안 그 상태 · 끝이 없으면 지금. 통계는 그 기간에 active 토막이 겹친 사람만. */
+  statusPeriods?: MemberStatusPeriod[];
+}
+
+export interface MemberStatusPeriod {
+  status: MemberStatus;
+  startedAt: string;
+  endedAt: string | null;
 }
 
 export interface SignupPayload {

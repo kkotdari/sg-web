@@ -115,6 +115,16 @@ function dayOf(iso: string | null | undefined): string | null {
  *  서버에 보내는 명단이라 목록 · 명수 · 클랜 전체(평균) 줄 · 편성 집계가 다 이 사람들로만이다. */
 function statMembers(members: readonly Member[], range: { from: string; to: string }): Member[] {
   return members.filter((m) => {
+    /* ★ 상태 이력(2026-11-30, 요청: "회원이 활동중인지 정지인지 · 1:n 으로 이력 · 탈퇴 후 다시 들어올 수도" · 정지 기간은 뺀다(가)) — 그 기간에 활동(active) 토막이
+       하루라도 겹친 사람만(토막이 끝난 날 = 상태를 바꾼 날도 그날은 활동). 전체 기간은 활동한 적이 있으면. 이력이 없는 옛 응답만 아래 옛 셈. */
+    if (m.statusPeriods && m.statusPeriods.length > 0) {
+      return m.statusPeriods.some((p) => {
+        if (p.status !== "active") return false;
+        const a = dayOf(p.startedAt);
+        const b = p.endedAt ? dayOf(p.endedAt) : null;
+        return !(range.to && a && a > range.to) && !(range.from && b && b < range.from);
+      });
+    }
     if (m.status === "suspended" || m.status === "pending") return false;   // 승인 대기도 뺀다(2026-11-20, 요청: "통계에 승인대기중인 회원은 빼기")
     const joined = dayOf(m.createdAt);
     if (range.to && joined && joined > range.to) return false;
