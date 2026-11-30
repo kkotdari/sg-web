@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { UserPlus, X, Monitor, CircleHelp, RotateCcw, ChevronDown, Flame, CalendarCheck } from "lucide-react";
 import Avatar from "../../components/common/Avatar";
 import Pagination from "../../components/common/Pagination";
@@ -17,7 +17,7 @@ import { cx } from "../../utils/format";
 import { useAppStore } from "../../store/appStore";
 import { api } from "../../api/client";
 import { ROLE_INFO, isAdminRole } from "../../constants/roles";
-import type { MemberRole, MemberStatus, ReplayNameMappingEntry, ReplayNameMappingKind } from "../../types";
+import type { Member, MemberRole, MemberStatus, ReplayNameMappingEntry, ReplayNameMappingKind } from "../../types";
 
 const PAGE_SIZE = 20;
 
@@ -73,11 +73,11 @@ export default function MembersScreen() {
   const [creating, setCreating] = useState(false);
   const [partOpen, setPartOpen] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const toggleExpanded = (id: string) => setExpandedIds((prev) => {
+  const toggleExpanded = useCallback((id: string) => setExpandedIds((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
-  });
+  }), []);
   const isAdmin = !!currentUser && isAdminRole(currentUser.roles);
 
   const [entries, setEntries] = useState<ReplayNameMappingEntry[]>([]);
@@ -151,7 +151,7 @@ export default function MembersScreen() {
     [members],
   );
 
-  const applyMapping = async (rawName: string, kind: ReplayNameMappingKind, memberId?: string) => {
+  const applyMapping = useCallback(async (rawName: string, kind: ReplayNameMappingKind, memberId?: string) => {
     setMapError("");
     setBusy(true);
     try {
@@ -162,11 +162,27 @@ export default function MembersScreen() {
     } finally {
       setBusy(false);
     }
-  };
+  }, []);
 
-  const memberLabel = (id: string) => memberOptions.find((o) => o.value === id)?.label ?? "회원";
+  const memberLabel = useCallback((id: string) => memberOptions.find((o) => o.value === id)?.label ?? "회원", [memberOptions]);
+  /* ★ 펼치고 접을 때 버벅임(2026-11-30, 지적: "회원 상세 접고 펼 때 너무 버벅임") — 옛: 한 줄을 펼칠 때마다 화면 전체를 다시 그려 접힌 스무 줄 각각의 '+ 아이디 연결'
+     고르기(미매핑 · 비회원 아이디 전부)와 아래 미매핑 · 비회원 목록(줄마다 회원 고르기)까지 매번 새로 만들었다. 이제 회원 줄은 memo 조각(MemberRowItem)이라 그 줄만 ·
+     상세는 처음 펼칠 때 만든다 · 아래 두 목록은 자료가 바뀔 때만 다시 짓는다(펼침 상태와 무관). */
+  const addOptions = useMemo(() => [...unresolvedRows, ...nonMemberRows].map((e) => ({ value: e.rawName, label: e.rawName })), [unresolvedRows, nonMemberRows]);
+  const onLink = useCallback((rawName: string, m: Member) => setPending({
+    title: "연결 확인",
+    message: `"${rawName}"을(를) "${m.nickname}"에게 연결할까요?`,
+    confirmLabel: "연결",
+    run: () => void applyMapping(rawName, "member", m.id),
+  }), [applyMapping]);
+  const onUnlink = useCallback((rawName: string, m: Member) => setPending({
+    title: "연결 해제",
+    message: `"${rawName}"을(를) ${m.nickname}에게서 떼어 미지정으로 되돌릴까요?`,
+    confirmLabel: "해제",
+    run: () => void applyMapping(rawName, "unresolved"),
+  }), [applyMapping]);
 
-  const nonMemberRowOf = (e: ReplayNameMappingEntry) => (
+  const nonMemberRowOf = useCallback((e: ReplayNameMappingEntry) => (
     <NonMemberRow
       key={e.rawName}
       entry={e}
@@ -187,12 +203,14 @@ export default function MembersScreen() {
         run: () => void applyMapping(e.rawName, "unresolved"),
       })}
     />
-  );
+  ), [isAdmin, busy, memberOptions, memberLabel, applyMapping]);
+  const unresolvedList = useMemo(() => unresolvedRows.map(nonMemberRowOf), [unresolvedRows, nonMemberRowOf]);
+  const frequentList = useMemo(() => frequentNonMemberRows.map(nonMemberRowOf), [frequentNonMemberRows, nonMemberRowOf]);
 
   return (
     <div className="scr-screen scr-members-screen-v2">
       <div className="scr-v2-toolbar scr-members-toolbar">
-        <h1 className="scr-title scr-v2-toolbar-title">회원</h1>
+        <h1 className="scr-title scr-v2-toolbar-title">회원관리</h1>   {/* 메뉴 이름과 같이(2026-11-30, 요청: "회원 메뉴 회원관리로 바꾸고") */}
       </div>
 
       {isAdmin && (
@@ -222,83 +240,12 @@ export default function MembersScreen() {
         {rows.length === 0 && <div className="scr-empty">회원이 없어요</div>}
 
         <div className="scr-member-rows">
-          {pageRows.map((m) => {
-            const ids = idsByMember.get(m.id) ?? [];
-            const expanded = expandedIds.has(m.id);
-            return (
-              <div key={m.id} className={cx("scr-member-row-wrap", expanded && "scr-member-row-wrap-open")}>
-                <button type="button" className="scr-member-row" onClick={() => toggleExpanded(m.id)}>
-                  <span className="scr-member-row-cluster">
-                    <Avatar member={m} size={36} />
-                    <div className="scr-member-row-main">
-                      <span className="scr-member-row-name">{m.nickname}</span>
-                      <span className="scr-member-row-tag scr-mono">{m.battletag}</span>
-                    </div>
-                    {memberRoleBadges(m.roles).map((badge) => (
-                      <span key={badge.role} className={cx("scr-status-badge", badge.className)}>{badge.label}</span>
-                    ))}
-                    <span className={cx("scr-status-badge", `scr-status-${m.status}`)}>{STATUS_LABEL[m.status]}</span>
-                    <ChevronDown size={14} className={cx("scr-member-row-chevron", expanded && "scr-member-row-chevron-open")} />
-                  </span>
-                </button>
-
-                <div className={cx("scr-member-gameids-clip", expanded && "scr-member-gameids-clip-open")} aria-hidden={!expanded}>
-                  <div className="scr-member-gameids-clip-inner">
-                  <div className="scr-member-gameids">
-                    {isAdmin && expanded && <MemberManageFields member={m} />}
-                    {isAdmin && expanded && <MemberRosterImageField member={m} />}
-                    <div className="scr-member-gameids-head">
-                      <span>게임아이디 {ids.length > 0 && <b>{ids.length}</b>}</span>
-                    </div>
-                    {mapLoading ? (
-                      <LoadingMark />
-                    ) : ids.length === 0 ? (
-                      <div className="scr-member-gameids-empty">게임아이디가 없어요</div>
-                    ) : (
-                      ids.map((e) => (
-                        <div key={e.rawName} className="scr-member-gameid-item">
-                          <span className="scr-mono scr-member-gameid-name">{e.rawName}</span>
-                          {isAdmin && (
-                            <button
-                              type="button" className="scr-icon-btn scr-member-gameid-unlink"
-                              disabled={busy}
-                              onClick={() => setPending({
-                                title: "연결 해제",
-                                message: `"${e.rawName}"을(를) ${m.nickname}에게서 떼어 미지정으로 되돌릴까요?`,
-                                confirmLabel: "해제",
-                                run: () => void applyMapping(e.rawName, "unresolved"),
-                              })}
-                              aria-label="연결 해제" title="연결 해제 (미지정으로)"
-                            >
-                              <X size={13} />
-                            </button>
-                          )}
-                        </div>
-                      ))
-                    )}
-                    {isAdmin && (unresolvedRows.length > 0 || nonMemberRows.length > 0) && (
-                      <div className="scr-member-gameid-add">
-                        <Select
-                          size="sm" className="scr-member-gameid-add-select"
-                          value="" placeholder="+ 아이디 연결"
-                          options={[...unresolvedRows, ...nonMemberRows].map((e) => ({ value: e.rawName, label: e.rawName }))}
-                          onChange={(rawName) => setPending({
-                            title: "연결 확인",
-                            message: `"${rawName}"을(를) "${m.nickname}"에게 연결할까요?`,
-                            confirmLabel: "연결",
-                            run: () => void applyMapping(rawName, "member", m.id),
-                          })}
-                          disabled={busy}
-                          minDropWidth={220}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          {pageRows.map((m) => (
+            <MemberRowItem
+              key={m.id} m={m} ids={idsByMember.get(m.id) ?? NO_IDS} expanded={expandedIds.has(m.id)} isAdmin={isAdmin} busy={busy}
+              mapLoading={mapLoading} addOptions={addOptions} onToggle={toggleExpanded} onLink={onLink} onUnlink={onUnlink}
+            />
+          ))}
         </div>
 
         <Pagination page={page} totalPages={totalPages} onChange={setPage} />
@@ -323,28 +270,7 @@ export default function MembersScreen() {
             </span>
           </div>
           <div className="scr-member-rows">
-            {unresolvedRows.map((e) => (
-              <NonMemberRow
-                key={e.rawName}
-                entry={e}
-                isAdmin={isAdmin}
-                busy={busy}
-                memberOptions={memberOptions}
-                memberLabel={memberLabel}
-                onPick={(kind, memberId) => setPending({
-                  title: "연결 확인",
-                  message: `"${e.rawName}"을(를) "${kind === "member" && memberId ? memberLabel(memberId) : kind === "computer" ? "컴퓨터" : "비회원"}"(으)로 연결할까요?`,
-                  confirmLabel: "연결",
-                  run: () => void applyMapping(e.rawName, kind, memberId),
-                })}
-                onRevert={() => setPending({
-                  title: "매핑 되돌리기",
-                  message: `"${e.rawName}" 연결을 지우고 미지정으로 되돌릴까요?`,
-                  confirmLabel: "되돌리기",
-                  run: () => void applyMapping(e.rawName, "unresolved"),
-                })}
-              />
-            ))}
+            {unresolvedList}
           </div>
         </div>
       )}
@@ -356,7 +282,7 @@ export default function MembersScreen() {
             <span className="scr-members-sublist-note">최근 플레이순</span>
           </div>
           <div className="scr-member-rows">
-            {frequentNonMemberRows.map(nonMemberRowOf)}
+            {frequentList}
           </div>
         </div>
       )}
@@ -418,6 +344,97 @@ export default function MembersScreen() {
     </div>
   );
 }
+
+const NO_IDS: ReplayNameMappingEntry[] = [];
+
+/** 회원 한 줄(★ 위 펼침 버벅임) — memo 라 펼친 줄만 다시 그린다 · 상세(관리 칸 · 사진 · 게임아이디 · 연결 고르기)는 펼칠 때 만들고 다 접힌 뒤 걷는다(접는 움직임 동안은 둔다). */
+const MemberRowItem = memo(function MemberRowItem({ m, ids, expanded, isAdmin, busy, mapLoading, addOptions, onToggle, onLink, onUnlink }: {
+  m: Member;
+  ids: ReplayNameMappingEntry[];
+  expanded: boolean;
+  isAdmin: boolean;
+  busy: boolean;
+  mapLoading: boolean;
+  addOptions: { value: string; label: string }[];
+  onToggle: (id: string) => void;
+  onLink: (rawName: string, m: Member) => void;
+  onUnlink: (rawName: string, m: Member) => void;
+}) {
+  /* 상세는 펼친 동안 + 접는 움직임(.28초) 동안만 둔다 — 접는 중에 빠지면 판 높이가 툭 줄었다 · 다 접힌 뒤 걷어 다시 펴면 새로(안 저장한 고침은 비운다). */
+  const [opened, setOpened] = useState(expanded);
+  useEffect(() => {
+    if (expanded) { setOpened(true); return undefined; }
+    const t = window.setTimeout(() => setOpened(false), 320);
+    return () => window.clearTimeout(t);
+  }, [expanded]);
+  let body: ReactNode = null;
+  if (opened || expanded) {
+    body = (
+      <div className="scr-member-gameids">
+        {/* 접는 동안에도 둔다 — 옛: 접는 순간 관리 칸 · 사진이 빠져 판 높이가 툭 줄고 나서야 접혔다(같은 날 버벅임 ★). */}
+        {isAdmin && <MemberManageFields member={m} />}
+        {isAdmin && <MemberRosterImageField member={m} />}
+        <div className="scr-member-gameids-head">
+          <span>게임아이디 {ids.length > 0 && <b>{ids.length}</b>}</span>
+        </div>
+        {mapLoading ? (
+          <LoadingMark />
+        ) : ids.length === 0 ? (
+          <div className="scr-member-gameids-empty">게임아이디가 없어요</div>
+        ) : (
+          ids.map((e) => (
+            <div key={e.rawName} className="scr-member-gameid-item">
+              <span className="scr-mono scr-member-gameid-name">{e.rawName}</span>
+              {isAdmin && (
+                <button
+                  type="button" className="scr-icon-btn scr-member-gameid-unlink"
+                  disabled={busy}
+                  onClick={() => onUnlink(e.rawName, m)}
+                  aria-label="연결 해제" title="연결 해제 (미지정으로)"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          ))
+        )}
+        {isAdmin && addOptions.length > 0 && (
+          <div className="scr-member-gameid-add">
+            <Select
+              size="sm" className="scr-member-gameid-add-select"
+              value="" placeholder="+ 아이디 연결"
+              options={addOptions}
+              onChange={(rawName) => onLink(rawName, m)}
+              disabled={busy}
+              minDropWidth={220}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className={cx("scr-member-row-wrap", expanded && "scr-member-row-wrap-open")}>
+      <button type="button" className="scr-member-row" onClick={() => onToggle(m.id)}>
+        <span className="scr-member-row-cluster">
+          <Avatar member={m} size={36} />
+          <div className="scr-member-row-main">
+            <span className="scr-member-row-name">{m.nickname}</span>
+            <span className="scr-member-row-tag scr-mono">{m.battletag}</span>
+          </div>
+          {memberRoleBadges(m.roles).map((badge) => (
+            <span key={badge.role} className={cx("scr-status-badge", badge.className)}>{badge.label}</span>
+          ))}
+          <span className={cx("scr-status-badge", `scr-status-${m.status}`)}>{STATUS_LABEL[m.status]}</span>
+          <ChevronDown size={14} className={cx("scr-member-row-chevron", expanded && "scr-member-row-chevron-open")} />
+        </span>
+      </button>
+      <div className={cx("scr-member-gameids-clip", expanded && "scr-member-gameids-clip-open")} aria-hidden={!expanded}>
+        <div className="scr-member-gameids-clip-inner">{body}</div>
+      </div>
+    </div>
+  );
+});
 
 function NonMemberRow({ entry, isAdmin, busy, memberOptions, onPick, onRevert }: {
   entry: ReplayNameMappingEntry;
