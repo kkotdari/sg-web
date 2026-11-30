@@ -118,6 +118,8 @@ export interface ParticipationRow {
 }
 export interface ParticipationOut {
   month: string; boundary: "midnight" | "noon"; closedUntil: string | null; closed: boolean; months: string[]; rows: ParticipationRow[];
+  /** 스냅샷(2026-11-30) — 그 달을 찍은 때(있으면 rows 는 그때 숫자) · 찍어 둔 달들. */
+  snapshotAt?: string | null; snapshotMonths?: string[];
 }
 /** 쇼츠 한 개(2026-11-19 · sg-api ShortOut) — 목록은 clip 없이(표지 · 글) · 한 개 받기(getShort)는 토막까지. */
 export interface GameShort {
@@ -729,6 +731,14 @@ export const api = {
   },
 
   /** 회원관리 참여현황(2026-11-20 · sg-api /participation · 운영자) — 그 달 회원별 내전(리그 포함) · 공방 · 합 참여 일수와 판 수. 하루 = 자정~자정 · 정오~다음날 정오. */
+  async takeParticipationSnapshot(month: string): Promise<void> {
+    await request(`/api/participation/snapshot?month=${month}`, { method: "POST" });
+  },
+
+  async dropParticipationSnapshot(month: string): Promise<void> {
+    await request(`/api/participation/snapshot?month=${month}`, { method: "DELETE" });
+  },
+
   async getParticipation(month: string | null, boundary: "midnight" | "noon"): Promise<ParticipationOut> {
     const q = new URLSearchParams({ boundary });
     if (month) q.set("month", month);

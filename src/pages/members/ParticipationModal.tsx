@@ -37,6 +37,8 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "days", desc: true });
+  const [reload, setReload] = useState(0);
+  const [snapBusy, setSnapBusy] = useState(false);
   useEffect(() => {
     let live = true;
     setBusy(true);
@@ -46,7 +48,7 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
       .catch((e) => { if (live) setError(e instanceof Error ? e.message : "참여현황을 불러오지 못했어요."); })
       .finally(() => { if (live) setBusy(false); });
     return () => { live = false; };
-  }, [month, boundary]);
+  }, [month, boundary, reload]);
 
   const rows = useMemo(() => {
     const list = [...(data?.rows ?? [])];
@@ -61,6 +63,21 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
   const clickSort = (key: SortKey): void => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "nickname" }));
   const arrow = (key: SortKey): string => (sort.key === key ? (sort.desc ? " ▼" : " ▲") : "");
   const months = data?.months ?? [];
+  /* ★ 스냅샷(2026-11-30, 요청: "참여현황만 스냅샷 버튼 추가 · 해당 달 스냅샷하기" · "스냅샷의 경우 스냅샷이라고 표시") — 찍은 달은 그때 숫자(지운 판도) · 다시 찍기 · 지우기(지금 판 기준으로). */
+  const snapAt = data?.month === month ? data?.snapshotAt ?? null : null;
+  const snapLabel = snapAt ? new Date(snapAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  const snap = (drop: boolean): void => {
+    if (!month || snapBusy) return;
+    setSnapBusy(true);
+    setError("");
+    (drop ? api.dropParticipationSnapshot(month) : api.takeParticipationSnapshot(month))
+      .then(() => setReload((n) => n + 1))
+      .catch((e) => setError(e instanceof Error ? e.message : "스냅샷을 저장하지 못했어요."))
+      .finally(() => setSnapBusy(false));
+  };
+  /* ★ 공방 없는 달은 한 묶음(2026-11-30, 요청: "참여현황에서 공방 없는 달은 내전 공방 합계 나누지 않고 하나로") — [참여일 | 참여 게임수] 두 칸(합계 값). */
+  const noPub = !!data && data.rows.every((r) => r.pubGames === 0);
+  const cols = noPub ? NUM_COLS.filter((c) => c.label === "합계") : NUM_COLS;
   const mi = month ? months.indexOf(month) : -1;
 
   return createPortal(
@@ -96,9 +113,22 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
               </label>
             </div>
             {data && (
-              <p className="scr-part-note">
-                지금 게임 목록 기준으로 방금 다시 셌어요 · 내전은 리그 포함 · 관전 제외
-              </p>
+              <div className="scr-part-snaprow">
+                {snapAt ? (
+                  <>
+                    <span className="scr-part-snap-badge">스냅샷</span>
+                    <p className="scr-part-note">{snapLabel}에 찍은 숫자예요(그 뒤 지운 경기도 그대로) · 내전은 리그 포함 · 관전 제외</p>
+                    <button type="button" className="scr-compact-rect-btn is-secondary" disabled={snapBusy} onClick={() => snap(false)}>다시 찍기</button>
+                    <button type="button" className="scr-compact-rect-btn is-secondary" disabled={snapBusy} onClick={() => snap(true)}>지우기</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="scr-part-note">지금 게임 목록 기준으로 방금 다시 셌어요 · 내전은 리그 포함 · 관전 제외</p>
+                    <button type="button" className="scr-compact-rect-btn is-secondary" disabled={snapBusy || !month} onClick={() => snap(false)}
+                      title="이 달 숫자를 지금 그대로 남겨요 — 나중에 경기를 지워도 이 달은 이 숫자로 보여요">이 달 스냅샷</button>
+                  </>
+                )}
+              </div>
             )}
           </div>
           {error && <div className="scr-err">{error}</div>}
@@ -112,11 +142,20 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
                     <th rowSpan={2} className="scr-part-name">
                       <button type="button" onClick={() => clickSort("nickname")}>회원{arrow("nickname")}</button>
                     </th>
-                    <th colSpan={3} className="scr-part-group">참여일</th>
-                    <th colSpan={3} className="scr-part-group">참여 게임수</th>
+                    {noPub ? (
+                      <>
+                        <th rowSpan={2} className={cx("scr-part-group", sort.key === "days" && "is-on")}><button type="button" onClick={() => clickSort("days")}>참여일{arrow("days")}</button></th>
+                        <th rowSpan={2} className={cx("scr-part-group", sort.key === "games" && "is-on")}><button type="button" onClick={() => clickSort("games")}>참여 게임수{arrow("games")}</button></th>
+                      </>
+                    ) : (
+                      <>
+                        <th colSpan={3} className="scr-part-group">참여일</th>
+                        <th colSpan={3} className="scr-part-group">참여 게임수</th>
+                      </>
+                    )}
                   </tr>
                   <tr>
-                    {NUM_COLS.map((c) => (
+                    {!noPub && NUM_COLS.map((c) => (
                       <th key={c.key} className={cx(c.label === "합계" && "is-sum", sort.key === c.key && "is-on")}
                         aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
                         <button type="button" onClick={() => clickSort(c.key)}>{c.label}{arrow(c.key)}</button>
@@ -126,11 +165,11 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
                 </thead>
                 <tbody>
                   {rows.length === 0 ? (
-                    <tr><td colSpan={7} className="scr-part-empty">기록이 없어요</td></tr>
+                    <tr><td colSpan={1 + cols.length} className="scr-part-empty">기록이 없어요</td></tr>
                   ) : rows.map((r) => (
                     <tr key={r.memberId} className={cx(r.days === 0 && "is-zero")}>
                       <td className="scr-part-name">{r.nickname}{r.status === "withdrawn" && <small> 탈퇴</small>}{r.status === "suspended" && <small> 정지</small>}</td>
-                      {NUM_COLS.map((c) => <td key={c.key} className={cx(c.label === "합계" && "is-sum")}>{r[c.key]}</td>)}
+                      {cols.map((c) => <td key={c.key} className={cx(c.label === "합계" && !noPub && "is-sum")}>{r[c.key]}</td>)}
                     </tr>
                   ))}
                 </tbody>
