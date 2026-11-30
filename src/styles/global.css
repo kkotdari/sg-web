@@ -6528,11 +6528,15 @@ body.scr-shortv-open .scr-pv { z-index: 3400; }   /* 댓글 첨부 사진 보기
   flex: none; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-micro, 11px); font-weight: 700;
   color: #fff; background: var(--timeline-blue, #3b82f6);
 }
-.scr-part-table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px 12px; transition: opacity 0.15s ease; }
+.scr-part-table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px calc(12px + env(safe-area-inset-bottom, 0px)); transition: opacity 0.15s ease; }   /* 폰 홈 막대 몫(같은 날 "아래쪽이 가려져") */
 .scr-part-table-wrap.is-busy { opacity: 0.55; }
 .scr-part-table { width: 100%; border-collapse: collapse; font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
 .scr-part-table th, .scr-part-table td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.18)); white-space: nowrap; }
-.scr-part-table th { font-weight: 700; color: var(--dim); position: sticky; top: 0; background: var(--panel-solid); }
+.scr-part-table th { font-weight: 700; color: var(--dim); position: sticky; top: 0; z-index: 1; background: var(--panel-solid); }
+/* ★ 머리 두 줄 고정(2026-11-30, 지적: "참여현황 회원 부분이 스크롤 시 너무 넓게 고정 · 아래쪽이 가려져") — 옛: 두 줄 다 top 0 이라 둘째 줄(내전 · 공방 · 합계)이
+   첫째 줄(참여일 · 참여 게임수)을 덮고, 두 줄을 덮는 '회원' 칸만 두 줄 높이로 남아 빈 띠가 줄을 가렸다. 첫째 줄 높이를 정하고 둘째 줄은 그 아래에 붙인다. */
+.scr-part-table thead tr:first-child th { height: 28px; box-sizing: border-box; }
+.scr-part-table thead tr:nth-child(2) th { top: 28px; }
 .scr-part-table thead tr:first-child th { border-bottom: none; }
 .scr-part-table th.scr-part-group { text-align: center; color: var(--text); border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.25)); }
 .scr-part-table th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
@@ -6616,3 +6620,11 @@ body.scr-shortv-open .scr-pv { z-index: 3400; }   /* 댓글 첨부 사진 보기
 }
 /* 배치등록 '참값 없이 등록'(ReplayBatchButton · 2026-11-20) — 고르기 단추 아래 한 줄. */
 .scr-batch-notruth { margin-top: 8px; font-size: var(--fs-caption); }
+
+/* ★ 그림 복사 단추(2026-11-30 · SnapButton) — 창 머리에선 닫기 단추 바로 왼쪽 · 통계 명수 줄에선 WPA란? 오른쪽. */
+.scr-modal-head > .scr-modal-head-snap { margin-left: auto; margin-right: 4px; }
+.scr-modal-head > .scr-modal-head-snap + .scr-icon-btn { margin-left: 0; }
+.scr-snap-btn { color: var(--muted); }
+@media (hover: hover) { .scr-snap-btn:hover:not(:disabled) { color: var(--text); } }
+.scr-snap-btn:disabled { opacity: 0.5; cursor: progress; }
+.scr-stats-count-row .scr-stats-snap { width: 26px; height: 26px; }

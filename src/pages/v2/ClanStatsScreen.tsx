@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, Crown, ListOrdered, Users, Wrench } from "lucide-react";
 import TeamBuilderModal from "../../modals/TeamBuilderModal";
@@ -14,6 +14,7 @@ import { currentMonthValue, fmt, MONTH_PERIOD_RE, monthPeriodLabel, serverMs, sh
 import {
   CLAN_TYPE, DAY_PERIOD_RE, MAP_DEFAULT, MAP_TABS, mapTabOf, monthOfPeriod, PERIOD_ALL, PERIOD_TODAY, SIZE_TABS, sizeTabOf, SOLO_TYPE, statRange, todayDay, useTodayFrom,
 } from "../stats/statQuery";
+import SnapButton from "../../components/common/SnapButton";
 import StatGrid, { CompGrid, WpaHelp, type StatSortKey, type StatVoteCtl } from "../stats/StatGrid";
 import { calcRowOf, combinedTier, statTrendMonths, wpaOf, type StatTrendData, type TrendEntry } from "../stats/StatTrend";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -293,6 +294,7 @@ export default function ClanStatsScreen() {
      [필터 ⌄]를 눌러 편다. 기억하지 않는다(늘 접힌 채 연다). 기본이 아닌 거르기(유형 · 맵 · 유저)가 걸려 있으면 [필터]에 점. PC 는 늘 편 채. */
   const [filtersOpen, setFiltersOpen] = useState(false);
   const folded = isMobile && !filtersOpen;
+  const listRef = useRef<HTMLDivElement>(null);   // 그림 복사(SnapButton)가 표를 찾는 자리
   const filterOn = mapTab !== MAP_DEFAULT || users.length > 0;   // 접힌 채 안 보이는 거르기만(유형은 늘 보인다 · 2026-11-30)
   const queryKey = useMemo(
     () => ({
@@ -677,6 +679,16 @@ export default function ClanStatsScreen() {
             정렬은 그대로 표 머리를 눌러서 · 고른 자는 머리 화살표로 보인다. 줄에는 오른끝 WPA란? · 종족별만 남는다. */}
         {/* (걷음 2026-11-13, 요청: "통계 전체 툴팁은 제거") 표 도움말 단추(StatHelp) → 같은 자리에 "WPA란?" 글 단추(같은 날 · WpaHelp). */}
         <WpaHelp />
+        {/* ★ 그림 복사(2026-11-30, 요청: "통계(필터 조건과 그리드만 · 구성별 전적 제외)") — 조건 한 줄(기간 · 유형 · 맵 · 유저 · 명수) + 표(접혔으면 종합만 · 펼쳤으면 종족까지). */}
+        <SnapButton className="scr-stats-snap" fileName={`통계-${dayOn ? `${dayA}_${dayB}` : month}`}
+          parts={() => {
+            const grid = listRef.current?.querySelector<HTMLElement>(showRaces ? ".scr-sg" : ".scr-sg-sizer") ?? null;
+            const when = dayOn ? (dayA === dayB ? dayA : `${dayA} ~ ${dayB}`) : `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
+            const kind = SIZE_TABS.find((t) => t.value === size)?.label ?? "";
+            const map = MAP_TABS.find((t) => t.value === mapTab)?.label ?? "";
+            const head = `통계 · ${when} · ${kind} · 맵 ${map}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${clanGames.toLocaleString()}게임` : ""}`;
+            return [head, ...(grid ? [grid] : [])];
+          }} />
         {/* 종족별 펼치기/접기 — 표 밖 정렬 줄 오른끝(2026-11-05, 요청: "저 펴고 접는 버튼은 표 외부로 이동" · 옛: 표 종합 머리 오른끝 · 2026-11-04). */}
         <button type="button" className={cx("scr-sg-fold", showRaces && "is-on")} aria-expanded={showRaces} onClick={toggleRaces}
           title={showRaces ? "종족별 접기 — 종합만" : "종족별 펼치기 — 테란 · 프로토스 · 저그"}>
@@ -686,7 +698,7 @@ export default function ClanStatsScreen() {
 
       {error && <div className="scr-err">{error}</div>}
 
-      <div className={cx("scr-stats-list-panel-v2", refreshing && "scr-stats-list-panel-busy")}>
+      <div className={cx("scr-stats-list-panel-v2", refreshing && "scr-stats-list-panel-busy")} ref={listRef}>
         {refreshing && (
           <div className="scr-stats-list-busy-mark" aria-hidden><LoadingMark /></div>
         )}

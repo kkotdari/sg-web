@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import ModalHash from "../../utils/modalHash";
@@ -6,6 +6,7 @@ import { Spinner } from "../../components/common/Feedback";
 import Select from "../../components/common/Select";
 import { api, type ParticipationOut, type ParticipationRow } from "../../api/client";
 import { useLockBodyScroll } from "../../utils/bodyScrollLock";
+import SnapButton from "../../components/common/SnapButton";
 import { cx } from "../../utils/format";
 
 /* ★ 참여현황(2026-11-20, 요청: "회원관리 맨 위에 버튼으로 참여현황 보기 메뉴 추가 · 누르면 모달창에 달별로 내전(리그 포함), 공방, 내전공방합 참여 일수와 게임수 ·
@@ -38,6 +39,7 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
   const [error, setError] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "days", desc: true });
   const [reload, setReload] = useState(0);
+  const tableRef = useRef<HTMLTableElement>(null);
   const [snapBusy, setSnapBusy] = useState(false);
   useEffect(() => {
     let live = true;
@@ -86,6 +88,12 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
       <div className="scr-modal scr-part-modal" onClick={(e) => e.stopPropagation()}>
         <div className="scr-modal-head">
           <span>참여현황</span>
+          {/* 그림 복사(2026-11-30) — 조건 한 줄 + 표 */}
+          <SnapButton className="scr-modal-head-snap" fileName={`참여현황-${month ?? ""}`}
+            parts={() => [
+              `참여현황 · ${month ? monthLabel(month) : ""} · ${boundary === "noon" ? "정오~다음날 정오" : "자정~자정"}${snapAt ? ` · 스냅샷(${snapLabel})` : ""}`,
+              ...(tableRef.current ? [tableRef.current] : []),
+            ]} />
           <button className="scr-icon-btn" onClick={onClose} aria-label="닫기"><X size={14} /></button>
         </div>
         <div className="scr-modal-body">
@@ -136,7 +144,7 @@ export default function ParticipationModal({ onClose }: { onClose: () => void })
             {!data && busy ? (
               <div className="scr-queen-empty"><Spinner /> 불러오는 중…</div>
             ) : (
-              <table className="scr-part-table">
+              <table className="scr-part-table" ref={tableRef}>
                 <thead>
                   <tr>
                     <th rowSpan={2} className="scr-part-name">

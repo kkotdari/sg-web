@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import SnapButton from "../../components/common/SnapButton";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import ModalHash from "../../utils/modalHash";
@@ -58,15 +59,17 @@ export default function RatingBoardModal({ poolIds, members, onClose }: {
   const record = (s: MemberStats): string =>
     `${s.plays}전 ${s.wins}승 ${s.losses}패${s.draws > 0 ? ` ${s.draws}무` : ""} · ${s.winRate}%`;
 
+  const bodyRef = useRef<HTMLDivElement>(null);
   return createPortal(
     <div className="scr-modal-overlay">
       <ModalHash hash="rating" onClose={onClose} />
       <div className="scr-modal scr-modal-sm scr-queen-modal scr-rating-modal" onClick={(e) => e.stopPropagation()}>
         <div className="scr-modal-head">
           <span>실력순위</span>
+          <SnapButton className="scr-modal-head-snap" fileName="실력순위" parts={() => ["실력순위", ...(bodyRef.current ? [bodyRef.current] : [])]} />
           <button className="scr-icon-btn" onClick={onClose} aria-label="닫기"><X size={14} /></button>
         </div>
-        <div className="scr-modal-body">
+        <div className="scr-modal-body" ref={bodyRef}>
           <p className="scr-rating-note">처음부터 쌓인 일대일 레이팅(기준 1000) 순위예요.</p>
           {error && <div className="scr-err">{error}</div>}
           {rows === null ? (

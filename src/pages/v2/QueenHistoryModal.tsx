@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
+import SnapButton from "../../components/common/SnapButton";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import ModalHash from "../../utils/modalHash";
@@ -79,15 +80,17 @@ export default function QueenHistoryModal({ poolIds, members, firstMonth, onClos
     return out;
   }, [rows]);
 
+  const bodyRef = useRef<HTMLDivElement>(null);
   return createPortal(
     <div className="scr-modal-overlay">
       <ModalHash hash="queens" onClose={onClose} />
       <div className="scr-modal scr-modal-sm scr-queen-modal" onClick={(e) => e.stopPropagation()}>
         <div className="scr-modal-head">
           <span>역대 퀸</span>
+          <SnapButton className="scr-modal-head-snap" fileName="역대퀸" parts={() => ["역대 퀸", ...(bodyRef.current ? [bodyRef.current] : [])]} />
           <button className="scr-icon-btn" onClick={onClose} aria-label="닫기"><X size={14} /></button>
         </div>
-        <div className="scr-modal-body">
+        <div className="scr-modal-body" ref={bodyRef}>
           {error && <div className="scr-err">{error}</div>}
           {rows === null ? (
             <div className="scr-queen-empty"><Spinner /> 불러오는 중…</div>
