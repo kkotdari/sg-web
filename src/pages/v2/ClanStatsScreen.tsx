@@ -293,7 +293,7 @@ export default function ClanStatsScreen() {
      [필터 ⌄]를 눌러 편다. 기억하지 않는다(늘 접힌 채 연다). 기본이 아닌 거르기(유형 · 맵 · 유저)가 걸려 있으면 [필터]에 점. PC 는 늘 편 채. */
   const [filtersOpen, setFiltersOpen] = useState(false);
   const folded = isMobile && !filtersOpen;
-  const filterOn = size !== "team" || mapTab !== MAP_DEFAULT || users.length > 0;
+  const filterOn = mapTab !== MAP_DEFAULT || users.length > 0;   // 접힌 채 안 보이는 거르기만(유형은 늘 보인다 · 2026-11-30)
   const queryKey = useMemo(
     () => ({
       /* 서버엔 늘 클랜원 전부 — 클랜원 전체 줄·종족구성별 전적이 유저 검색에 안 흔들리게(2026-10-21, 요청: "유저 필터가 들어가도 클랜원 전체 데이터는
@@ -568,7 +568,7 @@ export default function ClanStatsScreen() {
               {/* 폰: 첫 줄(달 줄) 오른끝에 [필터](위 folded ★) — 설명보다 앞에 둬야 설명이 아랫줄로 내려가도 첫 줄에 남는다. */}
               {isMobile && (
                 <button type="button" className={cx("scr-sg-fold scr-stats-fold-btn", filtersOpen && "is-on")} aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen((v) => !v)} title={filtersOpen ? "거르기 접기 — 기간만" : "거르기 펴기 — 유형 · 맵 · 유저"}>
+                  onClick={() => setFiltersOpen((v) => !v)} title={filtersOpen ? "거르기 접기 — 기간 · 유형만" : "거르기 펴기 — 맵 · 유저"}>
                   필터{filterOn && !filtersOpen && <i className="scr-stats-fold-dot" aria-label="걸린 거르기 있음" />}
                   <ChevronDown size={13} aria-hidden className="scr-stats-fold-chev" />
                 </button>
@@ -591,7 +591,7 @@ export default function ClanStatsScreen() {
       {soloModal === "rating" && <RatingBoardModal poolIds={soloPool} members={members} onClose={() => setSoloModal(null)} />}
       {soloModal === "queens" && <QueenHistoryModal poolIds={soloPool} members={members} firstMonth={firstMonth} onClose={() => setSoloModal(null)} />}
 
-      {!folded && (<>
+      {/* ★ 폰 접힘에서도 유형 줄은 보인다(2026-11-30, 요청: "통계 폰에서 접힌 상태에서 맵만 숨기고 유형은 노출") — 접힘(folded)은 맵 · 유저 줄만 숨긴다. */}
       {/* ★ 줄 앞 라벨 "유형" · "맵"(2026-11-16, 요청: "팀 구성과 맵에 라벨 붙여주고" → "유형으로 바꾸고" — "팀 구성"은 [팀 구성하기] · 종족구성과 헷갈려서) — 두 줄 탭의 첫 칸이 같은 x 에 서게 라벨 폭을 맞춘다(.scr-stats-tab-label). */}
       <div className="scr-stats-tab-line">
       <span className="scr-stats-tab-label" aria-hidden>유형</span>
@@ -623,6 +623,7 @@ export default function ClanStatsScreen() {
         </button>
       </span>
       </div>
+      {!folded && (<>
       <div className="scr-stats-tab-line">
       <span className="scr-stats-tab-label" aria-hidden>맵</span>
       <div className="scr-line-tabs scr-stats-size-tabs scr-stats-map-tabs" role="tablist" aria-label="맵">
