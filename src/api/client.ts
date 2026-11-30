@@ -493,6 +493,11 @@ export const api = {
     });
   },
 
+  /** 안 쓰는 아이디 정리(2026-11-30 · sg-api replay-name-mappings/cleanup) — 비회원 · 컴퓨터로 분류해 둔 이름 가운데 남은 판에 안 나오는 것. dryRun 이면 세기만. */
+  async cleanupReplayNameMappings(dryRun: boolean): Promise<{ count: number; names: string[]; dryRun: boolean }> {
+    return request(`/api/game-results/replay-name-mappings/cleanup${dryRun ? "?dryRun=true" : ""}`, { method: "POST" });
+  },
+
   async listReplayNameMappings(): Promise<ReplayNameMappingEntry[]> {
     const res = await request<{ entries: ReplayNameMappingEntry[] }>("/api/game-results/replay-name-mappings");
     return res.entries;

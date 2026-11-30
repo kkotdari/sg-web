@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { UserPlus, X, Monitor, CircleHelp, RotateCcw, ChevronDown, Flame, CalendarCheck } from "lucide-react";
+import { UserPlus, X, Monitor, CircleHelp, RotateCcw, ChevronDown, Flame, CalendarCheck, Eraser } from "lucide-react";
 import Avatar from "../../components/common/Avatar";
 import Pagination from "../../components/common/Pagination";
 import SearchFilterBar from "../../components/common/SearchFilterBar";
@@ -9,6 +9,7 @@ import FilterItem from "../../components/common/FilterItem";
 import Select from "../../components/common/Select";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import { LoadingMark } from "../../components/common/Feedback";
+import { showToast } from "../../components/common/Toast";
 import CreateMemberModal from "../../modals/CreateMemberModal";
 import MemberRosterImageField from "./MemberRosterImageField";
 import MemberManageFields from "./MemberManageFields";
@@ -164,6 +165,36 @@ export default function MembersScreen() {
     }
   }, []);
 
+  /* ★ 안 쓰는 아이디 정리(2026-11-30, 요청: "미매핑 아이디는 대부분 공방이라 공방 데이터 삭제 시 안 쓰는 데이터가 돼 · 그거 정리하는 버튼") — 미매핑 목록은 남은 판에서
+     그때그때 뽑아 판을 지우면 저절로 빠진다. 남는 것은 비회원 · 컴퓨터로 분류해 둔 이름 — 남은 판 어디에도 안 나오는 것을 센 뒤(dryRun) 확인 받고 지운다. 회원 아이디는 안 건드린다. */
+  const cleanupIds = useCallback(async () => {
+    setMapError("");
+    try {
+      const dry = await api.cleanupReplayNameMappings(true);
+      if (dry.count === 0) { showToast("정리할 아이디가 없어요."); return; }
+      const ex = dry.names.slice(0, 5).join(", ") + (dry.count > 5 ? ` 외 ${dry.count - 5}개` : "");
+      setPending({
+        title: "안 쓰는 아이디 정리",
+        message: `비회원 · 컴퓨터로 분류해 둔 아이디 ${dry.count}개가 남은 경기 어디에도 안 나와요(${ex}). 분류 기록을 지울까요? 나중에 그 아이디가 다시 나오면 미매핑으로 떠요.`,
+        confirmLabel: "정리",
+        run: () => void (async () => {
+          setBusy(true);
+          try {
+            const done = await api.cleanupReplayNameMappings(false);
+            setEntries(await api.listReplayNameMappings());
+            showToast(`아이디 ${done.count}개를 정리했어요.`);
+          } catch (e) {
+            setMapError(e instanceof Error ? e.message : "정리에 실패했어요.");
+          } finally {
+            setBusy(false);
+          }
+        })(),
+      });
+    } catch (e) {
+      setMapError(e instanceof Error ? e.message : "정리할 아이디를 세지 못했어요.");
+    }
+  }, []);
+
   const memberLabel = useCallback((id: string) => memberOptions.find((o) => o.value === id)?.label ?? "회원", [memberOptions]);
   /* ★ 펼치고 접을 때 버벅임(2026-11-30, 지적: "회원 상세 접고 펼 때 너무 버벅임") — 옛: 한 줄을 펼칠 때마다 화면 전체를 다시 그려 접힌 스무 줄 각각의 '+ 아이디 연결'
      고르기(미매핑 · 비회원 아이디 전부)와 아래 미매핑 · 비회원 목록(줄마다 회원 고르기)까지 매번 새로 만들었다. 이제 회원 줄은 memo 조각(MemberRowItem)이라 그 줄만 ·
@@ -210,7 +241,7 @@ export default function MembersScreen() {
   return (
     <div className="scr-screen scr-members-screen-v2">
       <div className="scr-v2-toolbar scr-members-toolbar">
-        <h1 className="scr-title scr-v2-toolbar-title">회원관리</h1>   {/* 메뉴 이름과 같이(2026-11-30, 요청: "회원 메뉴 회원관리로 바꾸고") */}
+        <h1 className="scr-title scr-v2-toolbar-title">회원</h1>
       </div>
 
       {isAdmin && (
@@ -221,6 +252,10 @@ export default function MembersScreen() {
           {/* 참여현황(2026-11-20, 요청: "회원관리 맨 위에 버튼으로 참여현황 보기 메뉴 추가") — ParticipationModal. */}
           <button type="button" className="scr-rect-btn" onClick={() => setPartOpen(true)}>
             <CalendarCheck size={14} /> 참여현황
+          </button>
+          <button type="button" className="scr-rect-btn" onClick={() => void cleanupIds()} disabled={busy || mapLoading}
+            title="비회원 · 컴퓨터로 분류해 둔 아이디 가운데 남은 경기에 안 나오는 것을 지워요(공방 정리 뒤 남는 기록)">
+            <Eraser size={14} /> 아이디 정리
           </button>
         </div>
       )}
