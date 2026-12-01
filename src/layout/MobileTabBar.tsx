@@ -18,6 +18,8 @@ interface MobileTabBarProps {
   action?: { label: string; onClick: () => void };
   /** 서랍 단추 바로 앞에 끼우는 칸(2026-11-24 · PC 떠 있는 줄의 운영 메뉴 — AdminMenu variant "mobile"). */
   extra?: ReactNode;
+  /** 서랍 단추에 마우스가 들고 날 때(2026-12-01 · PC 서랍 마우스오버 — Header 가 PC 에서만 넘긴다). */
+  onMenuHover?: (on: boolean) => void;
 }
 
 const INDICATOR_VERTICAL_INSET = -1;
@@ -62,7 +64,7 @@ function useActiveTabIndicator(navRef: { current: HTMLElement | null }, deps: un
   return indicator;
 }
 
-export default function MobileTabBar({ screen, menuOpen, hidden, mini, onNavigate, onOpenMenu, items, action, extra }: MobileTabBarProps) {
+export default function MobileTabBar({ screen, menuOpen, hidden, mini, onNavigate, onOpenMenu, items, action, extra, onMenuHover }: MobileTabBarProps) {
   const navRef = useRef<HTMLElement>(null);
   const visibleItems = items ?? NAV_MENU_ITEMS;
 
@@ -130,8 +132,10 @@ export default function MobileTabBar({ screen, menuOpen, hidden, mini, onNavigat
         <button
           type="button"
           className="scr-mobile-tab scr-mobile-tab-menu"
-          onPointerDown={(e) => onTabPointerDown(e, onOpenMenu)}
-          onClick={() => onTabClick(onOpenMenu)}
+          onPointerEnter={(e) => { if (e.pointerType === "mouse") onMenuHover?.(true); }}
+          onPointerLeave={(e) => { if (e.pointerType === "mouse") onMenuHover?.(false); }}
+          onPointerDown={(e) => { if (onMenuHover && e.pointerType === "mouse") return; onTabPointerDown(e, onOpenMenu); }}
+          onClick={() => { if (onMenuHover) { onOpenMenu(); return; } onTabClick(onOpenMenu); }}
           aria-label="메뉴 열기"
           aria-expanded={menuOpen}
         >

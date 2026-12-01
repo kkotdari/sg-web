@@ -26,6 +26,8 @@ interface HeaderProps {
   onLogout: () => void;
 }
 
+const DRAWER_HOVER_CLOSE_MS = 200;   // 서랍 단추 → 서랍 틈을 건너는 몫
+
 export default function Header({
   user, screen, onNavigate, onOpenProfile, onLogout,
 }: HeaderProps) {
@@ -47,15 +49,27 @@ export default function Header({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerOpenedAtRef = useRef(0);
   const [drawerInteractive, setDrawerInteractive] = useState(false);
+  /* ★ PC 서랍 마우스오버(2026-12-01, 요청: "피시 서랍메뉴도 마우스오버로") — 운영 메뉴(AdminMenu hover ★)와 같은 꼴: 서랍 단추에 올리면 열리고, 단추 · 서랍 둘 다에서
+     떠나면 잠깐(DRAWER_HOVER_CLOSE_MS) 뒤 닫힌다(단추 → 서랍 틈을 건너는 동안은 안 닫힌다). 마우스로 연 서랍은 곧장 누를 수 있다(450ms 막음은 손가락 겹누름 몫). */
+  const hoverOpenRef = useRef(false);
+  const hoverCloseRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hoverCloseRef.current), []);
+  const drawerHover = (on: boolean): void => {
+    window.clearTimeout(hoverCloseRef.current);
+    if (on) { hoverOpenRef.current = true; setMenuOpen(true); return; }
+    hoverCloseRef.current = window.setTimeout(() => setMenuOpen(false), DRAWER_HOVER_CLOSE_MS);
+  };
   useEffect(() => {
     if (menuOpen) {
       setDrawerRendered(true);
       drawerOpenedAtRef.current = Date.now();
+      if (hoverOpenRef.current) { setDrawerInteractive(true); const raf = requestAnimationFrame(() => setDrawerOpen(true)); return () => cancelAnimationFrame(raf); }
       setDrawerInteractive(false);
       const t = setTimeout(() => setDrawerInteractive(true), 450);
       const raf = requestAnimationFrame(() => setDrawerOpen(true));
       return () => { cancelAnimationFrame(raf); clearTimeout(t); };
     }
+    hoverOpenRef.current = false;
     setDrawerOpen(false);
     const t = setTimeout(() => setDrawerRendered(false), 380);
     return () => clearTimeout(t);
@@ -235,6 +249,8 @@ export default function Header({
             onClickCapture={(e) => {
               if (Date.now() - drawerOpenedAtRef.current < 400) { e.preventDefault(); e.stopPropagation(); }
             }}
+            onPointerEnter={(e) => { if (pcBar && e.pointerType === "mouse") drawerHover(true); }}
+            onPointerLeave={(e) => { if (pcBar && e.pointerType === "mouse") drawerHover(false); }}
             onPointerDown={onDrawerPointerDown}
             onPointerMove={onDrawerPointerMove}
             onPointerUp={onDrawerPointerEnd}
@@ -304,6 +320,7 @@ export default function Header({
         onOpenMenu={() => setMenuOpen(true)}
         items={pcBar ? [...NAV_MENU_ITEMS, ...RAIL_MENU_ITEMS] : undefined}
         extra={pcBar && isAdmin ? <AdminMenu screen={screen} onNavigate={go} variant="mobile" placement="top" /> : undefined}
+        onMenuHover={pcBar ? drawerHover : undefined}
       />
     </header>
     </>
