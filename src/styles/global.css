@@ -2947,12 +2947,14 @@ html.scr-light-theme .scr-drawer { border-left-color: rgba(0,0,0,0.12); border-t
 .scr-member-row-static { cursor: default; }
 @media (hover: hover) { .scr-member-row-static:hover { background: transparent; } }
 
-.scr-member-gameids-clip {
-  display: grid; grid-template-rows: 0fr;
-  transition: grid-template-rows .28s cubic-bezier(0.32, 0.72, 0, 1), opacity .22s ease;
-  opacity: 0;
-}
-.scr-member-gameids-clip-open { grid-template-rows: 1fr; opacity: 1; }
+/* ★ 높이 애니메이션 걷음(2026-12-01, 지적: "회원 펼치고 접기가 엄청 느리게 변해 · 접는 건 왜?") — 높이(grid-template-rows)를 움직이면 매 장 그 아래 미매핑 · 비회원 아이디
+   수천 줄의 자리를 다시 셌다(펴기 · 접기 둘 다). 이제 바로 열고 닫는다 — 열 때만 속을 옅게 떠오르게(투명도만 · 자리 셈 없음). 옛: grid-template-rows .28s + opacity .22s. */
+.scr-member-gameids-clip { display: grid; grid-template-rows: 0fr; }
+.scr-member-gameids-clip-open { grid-template-rows: 1fr; }
+.scr-member-gameids-clip-open > .scr-member-gameids-clip-inner { animation: scr-member-open-fade .14s ease-out; }
+@keyframes scr-member-open-fade { from { opacity: 0; } to { opacity: 1; } }
+/* 아래 긴 목록(미매핑 · 비회원) — 화면 밖 줄은 자리 셈 · 그리기를 건너뛴다(줄 키는 기억한 값 · 처음엔 52px). */
+.scr-members-sublist .scr-member-rows > .scr-member-row { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 .scr-member-gameids-clip-inner { overflow: hidden; min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .scr-member-gameids-clip { transition: none; }

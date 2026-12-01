@@ -395,11 +395,11 @@ const MemberRowItem = memo(function MemberRowItem({ m, ids, expanded, isAdmin, b
   onLink: (rawName: string, m: Member) => void;
   onUnlink: (rawName: string, m: Member) => void;
 }) {
-  /* 상세는 펼친 동안 + 접는 움직임(.28초) 동안만 둔다 — 접는 중에 빠지면 판 높이가 툭 줄었다 · 다 접힌 뒤 걷어 다시 펴면 새로(안 저장한 고침은 비운다). */
+  /* 상세는 펼친 동안만 둔다(접으면 다음 틱에 걷는다 · 다시 펴면 새로 — 안 저장한 고침은 비운다). */
   const [opened, setOpened] = useState(expanded);
   useEffect(() => {
     if (expanded) { setOpened(true); return undefined; }
-    const t = window.setTimeout(() => setOpened(false), 320);
+    const t = window.setTimeout(() => setOpened(false), 0);   // 접힘은 바로(높이 애니메이션 걷음 · 2026-12-01) — 다음 틱에 속을 걷는다
     return () => window.clearTimeout(t);
   }, [expanded]);
   let body: ReactNode = null;
