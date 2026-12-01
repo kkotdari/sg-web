@@ -15,6 +15,7 @@ export default function SnapButton({ parts, fileName, className, label = "그림
   const run = (): void => {
     if (busy) return;
     setBusy(true);
+    showToast("그림 만드는 중…", { ms: 1200, faint: true });   // 큰 표는 몇 초 걸린다(2026-12-01) — 눌렸다는 표시
     copySnap(parts, fileName)
       .then((how) => showToast(how === "copied" ? "그림을 복사했어요 — 붙여넣기 하세요." : "그림 파일로 저장했어요."))
       .catch((e) => showToast(e instanceof Error ? e.message : "그림을 만들지 못했어요.", { kind: "warn" }))
