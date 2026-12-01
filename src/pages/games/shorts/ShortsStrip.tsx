@@ -12,6 +12,9 @@ import { showToast } from "../../../components/common/Toast";
 /* ★ 쇼츠 줄(2026-11-19, 요청: "쇼츠는 게임목록 최상단에 정사각형 형태로 노출(게임장면 + 미니맵만 뜸)되고 가운데 큰 재생버튼으로 보기누르면 확대되어 보이기(인스타 스토리처럼) ·
    최근 쇼츠 최신순 · 지울 때까지 남는다") — 모든 판의 쇼츠를 새것부터 가로 한 줄 · 카드는 정사각 표지(재생기가 찍은 장면 + 미니맵 · scplay shortCoverOf9) ·
    (가운데 재생 단추는 걷었다 — 같은 날 "썸네일에 버튼은 불필요") · 아래 자막 첫 줄과 만든 사람. 누르면 그 카드에서 스토리 보기(ShortsViewer)가 펼쳐진다. 끝에 닿으면 다음 쪽(before)을 받는다. 쇼츠가 없으면 줄째 안 선다. */
+/** 받는 동안 그리는 뼈대 카드 수 — 넓은 화면 한 줄을 채울 만큼. */
+const SKELETON_N = 8;
+
 export default function ShortsStrip({ fame = false }: {
   /** 명예의 전당 탭 — 추천 3개 이상인 쇼츠만 · 카드에 '쇼츠' 배지(2026-11-19, 요청: "3개 이상시 명예의 전당에 들어감 · 쇼츠라는 배지 · 누르면 상세로 안 가고 그 자리 팝업"). */
   fame?: boolean;
@@ -121,7 +124,22 @@ export default function ShortsStrip({ fame = false }: {
     }, 60);
   }, [deep, items]);
 
-  if (!items || items.length === 0) return null;
+  /* ★ 받는 동안은 뼈대 카드로 자리를 미리 잡는다(2026-12-01, 요청: "게임목록 쇼츠 자리 스켈레톤으로 처음부터 확보") — 옛: 다 받은 뒤에야 줄이 끼어들어 아래 목록이 밀렸다.
+     다 받았는데 하나도 없으면 그때 걷는다. */
+  if (items === null) {
+    return (
+      <section className={fame ? "scr-shorts is-fame" : "scr-shorts"} aria-label={fame ? "명예의 전당 쇼츠" : "쇼츠"} aria-busy="true">
+        <div className="scr-shorts-head">
+          <Clapperboard size={16} aria-hidden />
+          <span>{fame ? "명예의 전당 쇼츠" : "쇼츠"}</span>
+        </div>
+        <div className="scr-shorts-row" aria-hidden>
+          {Array.from({ length: SKELETON_N }, (_, i) => <span key={i} className="scr-short-card is-skel" />)}
+        </div>
+      </section>
+    );
+  }
+  if (items.length === 0) return null;
   return (
     <section className={fame ? "scr-shorts is-fame" : "scr-shorts"} aria-label={fame ? "명예의 전당 쇼츠" : "쇼츠"}>
       <div className="scr-shorts-head">
