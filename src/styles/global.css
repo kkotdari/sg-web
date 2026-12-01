@@ -2831,6 +2831,9 @@ html.scr-light-theme .scr-drawer { border-left-color: rgba(0,0,0,0.12); border-t
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
   }
   html.scr-light-theme .scr-menu-pop-drop.scr-menu-pop-drop-bar { border-color: rgba(0, 0, 0, 0.12); }
+  /* 마우스를 올리면 떠오르고 떠나면 가라앉는다(2026-12-01 · AdminMenu hover ★) — 투명도 + 살짝 아래에서 위로. */
+  .scr-menu-pop-drop.scr-menu-pop-drop-bar { transform-origin: 50% 100%; animation: scr-menu-pop-bar-in .18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .scr-menu-pop-drop.scr-menu-pop-drop-bar.is-out { animation: scr-menu-pop-bar-out .14s ease-in forwards; pointer-events: none; }
 }
 /* PC 떠 있는 줄 — 내려 읽느라 작아진(mini · scale 0.72) 줄도 마우스를 올리면 제 크기로(2026-11-24, 지적: "피시 탭바에 마우스 올려도 안커짐") · 서랍 · 운영 창이 열려 있어도. */
 @media (min-width: 961px) and (hover: hover) {
@@ -6630,3 +6633,6 @@ body.scr-shortv-open .scr-pv { z-index: 3400; }   /* 댓글 첨부 사진 보기
 @media (hover: hover) { .scr-snap-btn:hover:not(:disabled) { color: var(--text); } }
 .scr-snap-btn:disabled { opacity: 0.5; cursor: progress; }
 .scr-stats-count-row .scr-stats-snap { width: 26px; height: 26px; }
+
+@keyframes scr-menu-pop-bar-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes scr-menu-pop-bar-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(6px) scale(0.98); } }
