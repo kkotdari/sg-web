@@ -50,6 +50,8 @@ const STATUS_LABEL: Record<MemberStatus, string> = {
 };
 
 const FREQUENT_NON_MEMBER_MIN = 3;
+/** 아래 목록(미매핑 · 자주 뛴 비회원)을 한 번에 그리는 줄 수 — [더 보기]마다 이만큼 더(★ 접기 버벅임 · 2026-12-01). */
+const LIST_STEP = 100;
 
 const KIND_PICK_OPTS: { value: ReplayNameMappingKind; label: string }[] = [
   { value: "member", label: "회원" },
@@ -235,8 +237,14 @@ export default function MembersScreen() {
       })}
     />
   ), [isAdmin, busy, memberOptions, memberLabel, applyMapping]);
-  const unresolvedList = useMemo(() => unresolvedRows.map(nonMemberRowOf), [unresolvedRows, nonMemberRowOf]);
-  const frequentList = useMemo(() => frequentNonMemberRows.map(nonMemberRowOf), [frequentNonMemberRows, nonMemberRowOf]);
+  /* ★ 아래 두 목록은 100줄씩(2026-12-01, 지적: "아직도 회원 접기 느려") — 미매핑 아이디가 수만 줄이면 위에서 무엇 하나만 바뀌어도 브라우저가 그 수만 줄의 스타일을
+     다시 봤다(2만5천 줄 · 폰 속도에서 누를 때마다 약 0.5초 멈춤). 처음 LIST_STEP 줄만 그리고 [더 보기]로 늘린다(정렬 · 거름은 전체에서 그대로). */
+  const [unresN, setUnresN] = useState(LIST_STEP);
+  const [freqN, setFreqN] = useState(LIST_STEP);
+  const unresolvedList = useMemo(() => unresolvedRows.slice(0, unresN).map(nonMemberRowOf), [unresolvedRows, unresN, nonMemberRowOf]);
+  const frequentList = useMemo(() => frequentNonMemberRows.slice(0, freqN).map(nonMemberRowOf), [frequentNonMemberRows, freqN, nonMemberRowOf]);
+  const [nonN, setNonN] = useState(LIST_STEP);
+  const nonMemberList = useMemo(() => nonMemberRows.slice(0, nonN).map(nonMemberRowOf), [nonMemberRows, nonN, nonMemberRowOf]);
 
   return (
     <div className="scr-screen scr-members-screen-v2">
@@ -306,6 +314,11 @@ export default function MembersScreen() {
           </div>
           <div className="scr-member-rows">
             {unresolvedList}
+            {unresolvedRows.length > unresN && (
+              <button type="button" className="scr-compact-rect-btn is-secondary scr-members-more" onClick={() => setUnresN((n) => n + LIST_STEP)}>
+                더 보기 ({(unresolvedRows.length - unresN).toLocaleString()}개 남음)
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -318,6 +331,11 @@ export default function MembersScreen() {
           </div>
           <div className="scr-member-rows">
             {frequentList}
+            {frequentNonMemberRows.length > freqN && (
+              <button type="button" className="scr-compact-rect-btn is-secondary scr-members-more" onClick={() => setFreqN((n) => n + LIST_STEP)}>
+                더 보기 ({(frequentNonMemberRows.length - freqN).toLocaleString()}개 남음)
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -328,7 +346,12 @@ export default function MembersScreen() {
             <CircleHelp size={13} /> 비회원 플레이어 <span className="scr-members-sublist-count">{nonMemberRows.length}</span>
           </div>
           <div className="scr-member-rows">
-            {nonMemberRows.map(nonMemberRowOf)}
+            {nonMemberList}
+            {nonMemberRows.length > nonN && (
+              <button type="button" className="scr-compact-rect-btn is-secondary scr-members-more" onClick={() => setNonN((n) => n + LIST_STEP)}>
+                더 보기 ({(nonMemberRows.length - nonN).toLocaleString()}개 남음)
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -339,7 +362,7 @@ export default function MembersScreen() {
             <Monitor size={13} /> 컴퓨터 플레이어 <span className="scr-members-sublist-count">{computerRows.length}</span>
           </div>
           <div className="scr-member-rows">
-            {computerRows.map((e) => (
+            {computerRows.slice(0, LIST_STEP * 3).map((e) => (
               <div key={e.rawName} className="scr-member-row scr-member-row-static">
                 <span className="scr-member-row-cluster">
                   <span className="scr-mono scr-member-gameid-name">{e.rawName}</span>

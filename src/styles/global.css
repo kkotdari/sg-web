@@ -6636,3 +6636,6 @@ body.scr-shortv-open .scr-pv { z-index: 3400; }   /* 댓글 첨부 사진 보기
 
 @keyframes scr-menu-pop-bar-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes scr-menu-pop-bar-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+/* 아래 목록 [더 보기](2026-12-01 · MembersScreen LIST_STEP) */
+.scr-members-more { align-self: center; margin: 10px auto 4px; }
