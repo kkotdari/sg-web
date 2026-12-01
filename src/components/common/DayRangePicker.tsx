@@ -152,7 +152,7 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
             {PRESETS.map((p) => (
               <button
                 key={p.key} type="button"
-                className={cx("scr-compact-rect-btn scr-drp-preset", !presetOn(p) && "is-secondary")}
+                className={cx("scr-compact-rect-btn scr-drp-preset", !presetOn(p) && "is-off")}
                 onClick={() => { const [a, b] = p.range(max); commit(a, b); }}
               >
                 {p.text}
@@ -160,7 +160,7 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
             ))}
             {onAll && (
               <button
-                type="button" className={cx("scr-compact-rect-btn scr-drp-preset", !all && "is-secondary")}
+                type="button" className={cx("scr-compact-rect-btn scr-drp-preset", !all && "is-off")}
                 onClick={() => { onAll(); setOpen(false); }}
               >
                 전체

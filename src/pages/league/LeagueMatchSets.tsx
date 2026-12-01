@@ -260,7 +260,7 @@ export function MatchSets({
                   {(["a", "draw", "b"] as const).map((side) => (
                     <button
                       key={side} type="button" disabled={disabled}
-                      className={cx("scr-compact-rect-btn", s.winner !== side && "is-secondary", side === "draw" && "scr-league-set-draw")}
+                      className={cx("scr-compact-rect-btn", s.winner !== side && "is-off", side === "draw" && "scr-league-set-draw")}
                       aria-pressed={s.winner === side}
                       onClick={() => patch(i, { winner: s.winner === side ? null : side })}
                     >

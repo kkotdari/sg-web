@@ -55,14 +55,14 @@ export default function LeagueCreateModal({ onClose, onCreated }: LeagueCreateMo
             <div className="scr-league-mode-toggle">
               <button
                 type="button"
-                className={cx("scr-rect-btn", mode !== "team" && "is-secondary")}
+                className={cx("scr-rect-btn", mode !== "team" && "is-off")}
                 onClick={() => setMode("team")}
               >
                 팀리그
               </button>
               <button
                 type="button"
-                className={cx("scr-rect-btn", mode !== "individual" && "is-secondary")}
+                className={cx("scr-rect-btn", mode !== "individual" && "is-off")}
                 onClick={() => setMode("individual")}
               >
                 개인리그

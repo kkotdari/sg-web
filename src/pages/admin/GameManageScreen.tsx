@@ -176,8 +176,7 @@ export default function GameManageScreen() {
   const patch = (x: Partial<Filter>) => setDraft((d) => ({ ...d, ...x }));
   const setRadio = (k: RadioKey, v: Radio) => setDraft((d) => ({ ...d, radios: { ...d.radios, [k]: v } }));
   const isEmpty = JSON.stringify(applied) === JSON.stringify(EMPTY) && JSON.stringify(draft) === JSON.stringify(EMPTY);
-  /** 고른 거름이 받아 둔 목록과 다르다 — [조회]를 밝힌다. */
-  const dirty = JSON.stringify(draft) !== JSON.stringify(applied);
+  /* (걷음 2026-12-01 · 버튼 전수 정리) 고른 거름이 받아 둔 목록과 다를 때만 [조회]를 밝히던 dirty — [조회]는 늘 채움(라이팅 기본색). */
   const goPage = (p: number) => { setPage(p); void load(applied, p, size); };
   const changeSize = (v: string) => { const sz = Number(v); setSize(sz); setPage(1); void load(applied, 1, sz); };
 
@@ -395,7 +394,7 @@ export default function GameManageScreen() {
         </div>
         <div className="scr-gman-fbtns">
           <button type="button" className="scr-text-btn" onClick={() => apply(EMPTY)} disabled={isEmpty || loading}>초기화</button>
-          <button type="button" className={cx("scr-rect-btn", !dirty && "is-secondary")} onClick={() => apply(draft)} disabled={loading}>
+          <button type="button" className="scr-rect-btn" onClick={() => apply(draft)} disabled={loading}>
             {loading ? <Spinner /> : "조회"}
           </button>
         </div>

@@ -207,7 +207,7 @@ export default function GameResultManualModal({ onSaved, onClose }: {
               {([["team1", "1팀 승"], ["draw", "무"], ["team2", "2팀 승"]] as const).map(([v, l]) => (
                 <button
                   key={v} type="button" disabled={busy} aria-pressed={result === v}
-                  className={cx("scr-compact-rect-btn", result !== v && "is-secondary")} onClick={() => setResult(v)}
+                  className={cx("scr-compact-rect-btn", result !== v && "is-off")} onClick={() => setResult(v)}
                 >
                   {l}
                 </button>

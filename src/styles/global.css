@@ -176,6 +176,7 @@ html.color-lighting {
   --btn-outline-text: var(--text);
   --btn-outline-bg: var(--panel-raised);
   --btn-outline-border: rgba(255, 255, 255, 0.32);
+  --btn-off-border: rgba(255, 255, 255, 0.3);   /* 꺼진 고르기 단추(.is-off) 테두리 */
   --btn-fill-text: var(--lighting-pill-text);
   --btn-fill-bg: var(--lighting-pill-bg);
   --btn-fill-border: rgba(var(--lighting-rgb), 0.55);
@@ -431,7 +432,7 @@ html.scr-light-theme .scr-checkbox-field input[type="radio"]:not(:checked), html
   display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; box-sizing: border-box;
   font-family: inherit; line-height: 1; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
   color: var(--btn-fill-text, inherit); background: var(--btn-fill-bg, transparent);
-  border: var(--btn-border-w, 1.5px) solid var(--btn-fill-border, transparent);
+  border: var(--btn-border-w, 1px) solid var(--btn-fill-border, transparent);   /* 1.5 → 1px(2026-12-01, 요청: "버튼의 테두리가 너무 두꺼움 더 얇게") */
   box-shadow: var(--btn-fill-glow, none);
   transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .12s ease;
 }
@@ -454,16 +455,19 @@ html.scr-light-theme .scr-checkbox-field input[type="radio"]:not(:checked), html
   height: calc(var(--compact-chip-h) * 1em); padding: 0 calc(var(--compact-chip-px) * 1em);
   border-radius: calc(var(--compact-chip-r) * 1em); font-weight: 600; line-height: 1;
 }
-.scr-rect-btn.is-secondary, .scr-compact-rect-btn.is-secondary {
-  color: var(--btn-outline-text, inherit); background: var(--btn-outline-bg, transparent);
-  border-color: var(--btn-outline-border, transparent); box-shadow: none;
+/* ★ 버튼 전수 정리(2026-12-01, 요청: "버튼류 전수조사 · 사용 가능 버튼에 반투명 · 희미한 버튼은 사용 안 함 · 라이팅 테마 기본색(다크 흰 · 라이트 연파랑) 적용 · 테두리 더 얇게") —
+   쓸 수 있는 네모 · 컴팩트 네모는 **모두 채움(라이팅 기본색)** 이다. 옛 .is-secondary(회색 반투명 바탕 · 두꺼운 회색 테두리 — 취소 · 닫기 · 관리 단추 35곳)는 이제 채움과 같다
+   (클래스는 남겨도 꼴이 안 바뀐다). 켜고 끄는 고르기 단추의 **꺼진 쪽만** .is-off — 바탕 없이 또렷한 글자 + 얇은 테두리(흐리게 하지 않는다 · 누를 수 있으니까).
+   흐린(불투명도) 꼴은 못 누르는 단추(:disabled)뿐이다. */
+.scr-rect-btn.is-off, .scr-compact-rect-btn.is-off {
+  color: var(--text); background: transparent; border-color: var(--btn-off-border, rgba(127, 127, 127, 0.4)); box-shadow: none;
 }
 .scr-circle-btn svg, .scr-pill-btn svg, .scr-rect-btn svg, .scr-compact-rect-btn svg { display: block; flex: 0 0 auto; }
 @media (hover: hover) {
   .scr-pill-btn:hover:not(:disabled), .scr-rect-btn:hover:not(:disabled), .scr-compact-rect-btn:hover:not(:disabled) {
     box-shadow: var(--btn-hover-glow, none), var(--btn-fill-glow, none);
   }
-  .scr-rect-btn.is-secondary:hover:not(:disabled), .scr-compact-rect-btn.is-secondary:hover:not(:disabled) {
+  .scr-rect-btn.is-off:hover:not(:disabled), .scr-compact-rect-btn.is-off:hover:not(:disabled) {
     border-color: var(--btn-hover-border, currentColor); box-shadow: var(--btn-hover-glow, none);
   }
 }
@@ -580,6 +584,7 @@ html.color-lighting.scr-light-theme {
   --lighting-text-hover: var(--lighting-accent);
 
   --btn-outline-border: rgba(0, 0, 0, 0.28);
+  --btn-off-border: rgba(0, 0, 0, 0.22);
   --btn-glass-edge:
     inset 0 0 0 0.5px rgba(255, 255, 255, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
@@ -999,8 +1004,7 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
 .scr-month-cal-icon.scr-compact-rect-btn { width: 28px; height: 24px; padding: 0; justify-content: center; }
 .scr-stats-period-hint { font-size: var(--fs-micro, 11px); color: var(--muted); line-height: 1.3; min-width: 0; }
 .scr-stats-period-row:not(.is-on) .scr-stats-period-pick,
-.scr-stats-period-row:not(.is-on) .scr-stats-month-text,
-.scr-stats-period-row:not(.is-on) .scr-drp-trigger { color: var(--muted); font-weight: 500; }
+.scr-stats-period-row:not(.is-on) .scr-stats-month-text { color: var(--muted); font-weight: 500; }   /* 날짜 단추는 흐리게 안 한다(누를 수 있다 · 2026-12-01) */
 .scr-stats-period-row:not(.is-on) .scr-stats-period-hint { opacity: 0.55; }
 @media (max-width: 960px) {
   .scr-stats-period-hint { flex: 1 0 100%; padding-left: 20px; }   /* 라디오 14 + 틈 6 — 설명을 라디오 뒤 글자에 맞춰 들인다 */

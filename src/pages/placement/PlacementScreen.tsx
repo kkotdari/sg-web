@@ -255,7 +255,7 @@ export default function PlacementScreen() {
           <div className="scr-pl-admin">
             {round && (
               <>
-                <button type="button" className={cx("scr-compact-rect-btn", !editPlayers && "is-secondary")} onClick={() => setEditPlayers((v) => !v)}>
+                <button type="button" className={cx("scr-compact-rect-btn", !editPlayers && "is-off")} onClick={() => setEditPlayers((v) => !v)}>
                   <Users size={13} aria-hidden /> 참가자
                 </button>
                 <button type="button" className="scr-compact-rect-btn is-secondary" onClick={() => setConfirmDelete(true)}>

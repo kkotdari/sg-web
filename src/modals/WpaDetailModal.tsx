@@ -177,11 +177,11 @@ export default function WpaDetailModal({ onClose }: { onClose: () => void }) {
               value={MONTH_PERIOD_RE.test(period) ? period : currentMonthValue()} onChange={setPeriod}
               maxMonth={currentMonthValue()} idle={!MONTH_PERIOD_RE.test(period)} range className="scr-v2-toolbar-month"
             />
-            <button type="button" className={cx("scr-compact-rect-btn", period !== PERIOD_ALL && "is-secondary")}
+            <button type="button" className={cx("scr-compact-rect-btn", period !== PERIOD_ALL && "is-off")}
               aria-pressed={period === PERIOD_ALL} onClick={() => setPeriod(PERIOD_ALL)}>전체기간</button>
-            <button type="button" className={cx("scr-compact-rect-btn", period !== PERIOD_TODAY && "is-secondary")}
+            <button type="button" className={cx("scr-compact-rect-btn", period !== PERIOD_TODAY && "is-off")}
               aria-pressed={period === PERIOD_TODAY} onClick={() => setPeriod(PERIOD_TODAY)} title="정오부터 다음 날 정오 전까지">오늘</button>
-            <button type="button" className={cx("scr-compact-rect-btn", !custom && "is-secondary")}
+            <button type="button" className={cx("scr-compact-rect-btn", !custom && "is-off")}
               aria-pressed={custom} onClick={() => setPeriod(PERIOD_CUSTOM)} title="시작 · 끝 날짜를 골라 그 사이(끝 날 포함) 판만 · 하루는 정오부터 다음 날 정오 전까지">날짜 지정</button>
             {custom && (
               <span className="scr-wpad-dates">

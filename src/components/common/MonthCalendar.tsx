@@ -85,7 +85,7 @@ export default function MonthCalendar({
     <div className={cx("scr-month-cal", className)} ref={ref}>
       <button
         type="button"
-        className={cx("scr-month-cal-trigger scr-compact-rect-btn", open && "scr-month-cal-open", (idle || iconOnly) && "is-secondary", iconOnly && "scr-month-cal-icon")}
+        className={cx("scr-month-cal-trigger scr-compact-rect-btn", open && "scr-month-cal-open", idle && !iconOnly && "is-off", iconOnly && "scr-month-cal-icon")}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
         aria-haspopup="dialog" aria-expanded={open} aria-label={iconOnly ? "달 고르기" : undefined} title={iconOnly ? "달 고르기" : undefined}
