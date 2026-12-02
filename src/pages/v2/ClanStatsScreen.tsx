@@ -530,6 +530,17 @@ export default function ClanStatsScreen() {
             필터는 타이틀에서 한 줄 아래로") — 옛: 폰은 [필터]를 펴야 팀 구성하기가 보였고 · PC 는 기간 줄이 제목 옆이었다. */}
         <div className="scr-v2-toolbar-title-row">
           <h1 className="scr-title scr-v2-toolbar-title">통계</h1>
+          {/* ★ 그림 복사 — 제목 줄 오른쪽 · 팀 구성하기 왼쪽(2026-12-02, 요청: "스샷 버튼을 타이틀 행 오른쪽으로 이동 팀구성하기 왼쪽" · 옛: 정렬 줄 WPA란? 옆).
+              (2026-11-30, 요청: "통계(필터 조건과 그리드만 · 구성별 전적 제외)") — 조건 한 줄(기간 · 유형 · 맵 · 유저 · 명수) + 표(접혔으면 종합만 · 펼쳤으면 종족까지). */}
+          <SnapButton className="scr-stats-snap" fileName={`통계-${dayOn ? `${dayA}_${dayB}` : month}`}
+            parts={() => {
+              const grid = listRef.current?.querySelector<HTMLElement>(showRaces ? ".scr-sg" : ".scr-sg-sizer") ?? null;
+              const when = dayOn ? (dayA === dayB ? dayA : `${dayA} ~ ${dayB}`) : `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
+              const kind = SIZE_TABS.find((t) => t.value === size)?.label ?? "";
+              const map = MAP_TABS.find((t) => t.value === mapTab)?.label ?? "";
+              const head = `통계 · ${when} · ${kind} · 맵 ${map}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${clanGames.toLocaleString()}게임` : ""}`;
+              return [head, ...(grid ? [grid] : [])];
+            }} />
           {teamBuilderBtn}
         </div>
         <div className="scr-v2-toolbar-title-row scr-stats-filter-row">
@@ -679,16 +690,6 @@ export default function ClanStatsScreen() {
             정렬은 그대로 표 머리를 눌러서 · 고른 자는 머리 화살표로 보인다. 줄에는 오른끝 WPA란? · 종족별만 남는다. */}
         {/* (걷음 2026-11-13, 요청: "통계 전체 툴팁은 제거") 표 도움말 단추(StatHelp) → 같은 자리에 "WPA란?" 글 단추(같은 날 · WpaHelp). */}
         <WpaHelp />
-        {/* ★ 그림 복사(2026-11-30, 요청: "통계(필터 조건과 그리드만 · 구성별 전적 제외)") — 조건 한 줄(기간 · 유형 · 맵 · 유저 · 명수) + 표(접혔으면 종합만 · 펼쳤으면 종족까지). */}
-        <SnapButton className="scr-stats-snap" fileName={`통계-${dayOn ? `${dayA}_${dayB}` : month}`}
-          parts={() => {
-            const grid = listRef.current?.querySelector<HTMLElement>(showRaces ? ".scr-sg" : ".scr-sg-sizer") ?? null;
-            const when = dayOn ? (dayA === dayB ? dayA : `${dayA} ~ ${dayB}`) : `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
-            const kind = SIZE_TABS.find((t) => t.value === size)?.label ?? "";
-            const map = MAP_TABS.find((t) => t.value === mapTab)?.label ?? "";
-            const head = `통계 · ${when} · ${kind} · 맵 ${map}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${clanGames.toLocaleString()}게임` : ""}`;
-            return [head, ...(grid ? [grid] : [])];
-          }} />
         {/* 종족별 펼치기/접기 — 표 밖 정렬 줄 오른끝(2026-11-05, 요청: "저 펴고 접는 버튼은 표 외부로 이동" · 옛: 표 종합 머리 오른끝 · 2026-11-04). */}
         <button type="button" className={cx("scr-sg-fold", showRaces && "is-on")} aria-expanded={showRaces} onClick={toggleRaces}
           title={showRaces ? "종족별 접기 — 종합만" : "종족별 펼치기 — 테란 · 프로토스 · 저그"}>

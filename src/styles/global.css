@@ -6645,7 +6645,9 @@ body.scr-shortv-open .scr-pv { z-index: 3400; }   /* 댓글 첨부 사진 보기
 .scr-snap-btn { color: var(--muted); }
 @media (hover: hover) { .scr-snap-btn:hover:not(:disabled) { color: var(--text); } }
 .scr-snap-btn:disabled { opacity: 0.5; cursor: progress; }
-.scr-stats-count-row .scr-stats-snap { width: 26px; height: 26px; }
+.scr-stats-snap { width: 26px; height: 26px; margin-left: auto; }
+.scr-v2-toolbar-title-row > .scr-stats-snap { margin-right: -4px; }
+.scr-stats-snap + .scr-stats-tb-btn { margin-left: 0; }
 
 @keyframes scr-menu-pop-bar-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes scr-menu-pop-bar-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(6px) scale(0.98); } }
