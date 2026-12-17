@@ -83,6 +83,8 @@ export interface GameResultListParams {
   fameOnly?: boolean;
   teamMemberIds?: string[];
   /** 마감 보존한 판(결과만 남음)도 — 래더 상세 이력만 켠다. */
+  /** 그 회원 중 누가 뛴 판(리그 세트 연결 후보 · 2026-12-17) — 이름 검색(any)보다 훨씬 가볍다 · 전체 건수는 안 센다. */
+  memberAny?: string[];
   withArchived?: boolean;
 }
 
@@ -350,6 +352,7 @@ export const api = {
       any: params.any,
       linked: params.linked,
       teamMemberIds: params.teamMemberIds?.length ? params.teamMemberIds.join(",") : undefined,
+      memberAny: params.memberAny?.length ? params.memberAny.join(",") : undefined,
       withArchived: params.withArchived,
     });
     const page = await request<Omit<GameResultPage, "items"> & { items: WireGameResult[] }>(`/api/game-results${qs}`);

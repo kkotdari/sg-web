@@ -198,7 +198,7 @@ export default function LeagueTeamsPanel({ league, onRegisterSave, section = "al
   const memberOptions = useMemo(() => {
     const taken = new Set(pool.map((p) => p.memberId).filter(Boolean));
     return members
-      .filter((m) => !taken.has(m.id))
+      .filter((m) => m.status === "active" && !taken.has(m.id))   // 활동 회원만(2026-12-17, 지적: "리그 인원 추가 시 정지 상태인 사람까지 뜨네")
       .map((m) => ({ value: m.id, label: `${m.nickname} (${m.battletag})`, avatar: <Avatar member={m} size={20} /> }));
   }, [members, pool]);
 

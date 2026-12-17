@@ -96,14 +96,16 @@ export function MatchSets({
   const [candLoading, setCandLoading] = useState(false);
   const loadGames = (r: { from: string; to: string }): void => {
     /* 외부 팀(ext)은 이름이 리플레이에 없을 수 있어 조회 조건에서 뺀다 — 우리 편 이름으로 받고 aSeat 가 거른다. */
-    /* 조회는 외부 아닌 편의 이름으로 — 둘 다 외부 팀이면 회원 이름이 있는 편으로(없으면 후보 없음). */
-    const plain = [sideA, sideB].filter((sd) => !sd.ext).map((sd) => sd.nicks);
-    const groups = plain.length > 0 ? plain : [sideA, sideB].map((sd) => sd.nicks).filter((g) => g.length > 0).slice(0, 1);
+    /* ★ 조회는 회원 아이디로(memberAny · 2026-12-17, 지적: "조회가 왜 이리 느리지") — 옛: 이름 검색(any) 이 이름마다 닉 · 배틀태그 · 아이디 부분 일치에
+       게임 색인까지 뒤지고 전체 건수도 셌다. 외부 아닌 편의 회원(둘 다 외부 팀이면 회원이 있는 편) 중 누가 뛴 판을 받고 aSeat 가 두 편을 가린다. */
+    const plain = [sideA, sideB].filter((sd) => !sd.ext).map((sd) => [...sd.ids]);
+    const groups = plain.length > 0 ? plain : [sideA, sideB].map((sd) => [...sd.ids]).filter((g) => g.length > 0).slice(0, 1);
     if (groups.length === 0 || groups.some((g) => g.length === 0)) { setGames([]); return; }
-    const any = [...groups.map((g) => g.join("|")), ""].join("\t");
+    /* 두 편 다 회원 편이면 한 편(사람이 적은 쪽)으로 받으면 충분하다 — 맞선 판은 두 편이 다 든다. */
+    const memberAny = groups.reduce((a, g) => (g.length < a.length ? g : a));
     setCandLoading(true);
     setLoadErr("");
-    api.getGameResultsPage({ any, limit: PICK_LIMIT, sort: "latest", dateFrom: r.from || undefined, dateTo: r.to || undefined })
+    api.getGameResultsPage({ memberAny, limit: PICK_LIMIT, sort: "latest", dateFrom: r.from || undefined, dateTo: r.to || undefined })
       .then((page) => setGames(page.items.filter((g) => aSeat(g) !== null)))
       .catch((e) => { setGames([]); setLoadErr(e instanceof Error ? e.message : "게임 결과를 불러오지 못했어요."); })
       .finally(() => setCandLoading(false));
