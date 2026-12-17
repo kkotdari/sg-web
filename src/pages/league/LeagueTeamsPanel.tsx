@@ -39,6 +39,8 @@ interface LocalTeam {
   id: number | null;
   size: number;
   seats: (number | null)[];
+  /** 팀 이름(외부 팀 · 2026-12-17) — 비면 'A팀' 꼴. */
+  name: string;
 }
 
 function seatsOf(team: League["teams"][number]): (number | null)[] {
@@ -48,11 +50,11 @@ function seatsOf(team: League["teams"][number]): (number | null)[] {
 }
 
 function toLocalTeams(league: League): LocalTeam[] {
-  return league.teams.map((t) => ({ key: `t${t.id}`, id: t.id, size: t.size, seats: seatsOf(t) }));
+  return league.teams.map((t) => ({ key: `t${t.id}`, id: t.id, size: t.size, seats: seatsOf(t), name: t.name ?? "" }));
 }
 
 function teamsSignature(league: League): string {
-  return JSON.stringify(league.teams.map((t) => [t.id, t.size, seatsOf(t)]));
+  return JSON.stringify(league.teams.map((t) => [t.id, t.size, seatsOf(t), t.name ?? ""]));
 }
 
 type DragPayload =
@@ -155,8 +157,8 @@ export default function LeagueTeamsPanel({ league, onRegisterSave, section = "al
 
   const dirty = useMemo(
     () => pendingAdds.length > 0 || pendingRemoves.length > 0
-      || JSON.stringify(localTeams.map((t) => [t.id, t.size, t.seats])) !== JSON.stringify(
-        toLocalTeams(league).map((t) => [t.id, t.size, t.seats]),
+      || JSON.stringify(localTeams.map((t) => [t.id, t.size, t.seats, t.name.trim()])) !== JSON.stringify(
+        toLocalTeams(league).map((t) => [t.id, t.size, t.seats, t.name.trim()]),
       ),
     [localTeams, league, pendingAdds, pendingRemoves],
   );
@@ -171,6 +173,19 @@ export default function LeagueTeamsPanel({ league, onRegisterSave, section = "al
     }]);
     if (large) setIntroId(tempId);
   };
+  /* ★ 외부인 추가(2026-12-17, 요청: "대진표도 그대로 하되 외부인 추가 가능") — 회원이 아닌 사람을 이름으로 선수풀에(서버 kind guest).
+     게임 연결은 이름이 리플레이 아이디와 같으면 그 사람으로 · 외부인만 있는 팀은 '우리 회원이 아닌 쪽'으로 맞춘다(LeagueMatchSets). */
+  const [guestName, setGuestName] = useState("");
+  const addGuestToPool = () => {
+    const name = guestName.trim();
+    if (!name) return;
+    const tempId = tempIdRef.current--;
+    setPendingAdds((prev) => [...prev, {
+      id: tempId, kind: "guest", memberId: "", nickname: name, battletag: "", avatar: null, rosterImage: null,
+    }]);
+    setGuestName("");
+  };
+  const setTeamName = (key: string, name: string) => setLocalTeams((prev) => prev.map((t) => (t.key === key ? { ...t, name } : t)));
   const removeFromPool = (poolId: number) => {
     if (introId === poolId) setIntroId(null);
     if (poolId < 0) setPendingAdds((prev) => prev.filter((p) => p.id !== poolId));
@@ -190,7 +205,7 @@ export default function LeagueTeamsPanel({ league, onRegisterSave, section = "al
   const addTeam = () => {
     const size = isIndividual ? 1 : 4;
     setLocalTeams((prev) => [
-      ...prev, { key: newKey(), id: null, size, seats: Array.from({ length: size }, () => null) },
+      ...prev, { key: newKey(), id: null, size, seats: Array.from({ length: size }, () => null), name: "" },
     ]);
   };
   const deleteTeam = (key: string) => setLocalTeams((prev) => prev.filter((t) => t.key !== key));
@@ -250,17 +265,19 @@ export default function LeagueTeamsPanel({ league, onRegisterSave, section = "al
     }
     const idMap = new Map<number, number>();
     for (const add of pendingAdds) {
-      const already = latest.pool.find((p) => p.memberId === add.memberId);
+      const already = add.kind === "member" ? latest.pool.find((p) => p.memberId === add.memberId) : undefined;
       if (already) { idMap.set(add.id, already.id); continue; }
       const before = new Set(latest.pool.map((p) => p.id));
-      latest = await api.addLeaguePoolMember(league.id, { kind: "member", memberId: add.memberId });
+      latest = await api.addLeaguePoolMember(league.id, add.kind === "member"
+        ? { kind: "member", memberId: add.memberId }
+        : { kind: "guest", name: add.nickname });
       const real = latest.pool.find((p) => !before.has(p.id));
       if (real) idMap.set(add.id, real.id);
     }
     const seatOf = (v: number | null) => (v === null ? null : v < 0 ? idMap.get(v) ?? null : v);
     return api.setLeagueTeamComposition(
       league.id,
-      localTeams.map((t) => ({ id: t.id, size: t.size, roster: t.seats.map(seatOf) })),
+      localTeams.map((t) => ({ id: t.id, size: t.size, roster: t.seats.map(seatOf), name: t.name.trim() })),
     );
   }, [league, localTeams, pendingAdds, pendingRemoves]);
   useEffect(() => {
@@ -280,6 +297,15 @@ export default function LeagueTeamsPanel({ league, onRegisterSave, section = "al
             placeholder="회원 추가" disabled={memberOptions.length === 0}
             className="scr-cselect-plain scr-league-pool-select" size="sm"
           />
+          <form className="scr-league-guest-add" onSubmit={(e) => { e.preventDefault(); addGuestToPool(); }}>
+            <input
+              className="scr-input scr-league-guest-input" value={guestName} maxLength={50}
+              onChange={(e) => setGuestName(e.target.value)} placeholder="외부인 이름" aria-label="외부인 이름"
+            />
+            <button type="submit" className="scr-compact-rect-btn" disabled={!guestName.trim()}>
+              <Plus size={13} aria-hidden /> 외부인
+            </button>
+          </form>
         </div>
       )}
 
@@ -333,6 +359,14 @@ export default function LeagueTeamsPanel({ league, onRegisterSave, section = "al
                   <span className="scr-league-team-label">
                     {label}{isIndividual ? "" : "팀"}
                   </span>
+                  {/* 팀 이름(외부 팀 · 2026-12-17, 요청: "상대팀은 이름을 인풋으로") — 비우면 대진표에 'A팀' 그대로. */}
+                  {!isIndividual && (
+                    <input
+                      className="scr-input scr-league-team-name" value={team.name} maxLength={30}
+                      onChange={(e) => setTeamName(team.key, e.target.value)}
+                      placeholder="팀 이름(선택)" aria-label={`${label}팀 이름`}
+                    />
+                  )}
                   {!isIndividual && editable && (
                     <span className="scr-league-team-size">
                       <button

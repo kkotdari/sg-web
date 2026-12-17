@@ -16,11 +16,16 @@ import type { GameResult, GameResultSlot, League, LeagueMatch, LeagueMatchSet, L
    세트마다 그 판의 게임 결과를 고를 수 있다 — 후보는 두 팀 선수(대타 포함)가 서로 맞선 게임 결과다.
    게임을 고르면 그 게임의 승패로 이긴 쪽이 채워진다(손으로 바꿀 수 있다). */
 
-export type Side = { ids: Set<string>; names: Set<string>; nicks: string[] };
+/** ext — 회원이 하나도 없는 편(외부 팀 · 2026-12-17): 외부인 이름이 리플레이 아이디와 달라도 '우리 회원이 아닌 사람'이면 그 편으로 본다. */
+export type Side = { ids: Set<string>; names: Set<string>; nicks: string[]; ext?: boolean };
 
 function sideOf(league: League, teamId: number | undefined): Side {
   const team = league.teams.find((t) => t.id === teamId);
-  return sideOfPeople((team?.roster ?? []).map((r) => ({ id: r.memberId, nick: r.nickname })));
+  const roster = team?.roster ?? [];
+  const side = sideOfPeople(roster.map((r) => ({ id: r.memberId, nick: r.nickname })));
+  /* ★ 외부 팀(2026-12-17, 요청: "외부 친선 · 공방 경기로 뜨겠지? 그것도 결과에 연결 가능한지") — 로스터에 회원이 없으면(외부인만 · 비었어도) ext.
+     옛: 두 편 다 이름이 리플레이에 맞아야 후보였다 → 외부 클랜과 친 판(공방)이 후보에 안 떴다. */
+  return team && roster.every((r) => !r.memberId) ? { ...side, ext: true } : side;
 }
 
 /** 한 편(사람들) — 게임 슬롯을 회원 id 나 이름으로 그 편에 맞춘다. 배치고사는 한 사람이 한 편이다. */
@@ -58,7 +63,8 @@ export function MatchSets({
   const isOf = (sl: GameResultSlot, side: Side): boolean =>
     (!!sl.memberId && side.ids.has(sl.memberId))
     || side.names.has((sl.rawName ?? "").trim().toLowerCase())
-    || side.names.has(nickOf(sl).trim().toLowerCase());
+    || side.names.has(nickOf(sl).trim().toLowerCase())
+    || (!!side.ext && !(sl.memberId && memberOf.has(sl.memberId)));
   /** A 팀이 앉은 쪽 — 한쪽에 A 선수, 맞은쪽에 B 선수가 있어야 이 경기의 게임으로 본다. */
   const aSeat = (g: GameResult): "team1" | "team2" | null => {
     const has = (slots: GameResultSlot[], side: Side) => slots.some((sl) => !sl.observer && isOf(sl, side));
@@ -86,8 +92,10 @@ export function MatchSets({
   });
   const [candLoading, setCandLoading] = useState(false);
   const loadGames = (r: { from: string; to: string }): void => {
-    if (sideA.nicks.length === 0 || sideB.nicks.length === 0) { setGames([]); return; }
-    const any = [sideA.nicks.join("|"), sideB.nicks.join("|")].join("\t");
+    /* 외부 팀(ext)은 이름이 리플레이에 없을 수 있어 조회 조건에서 뺀다 — 우리 편 이름으로 받고 aSeat 가 거른다. */
+    const groups = [sideA, sideB].filter((sd) => !sd.ext).map((sd) => sd.nicks);
+    if (groups.length === 0 || groups.some((g) => g.length === 0)) { setGames([]); return; }
+    const any = [...groups.map((g) => g.join("|")), ""].join("\t");
     setCandLoading(true);
     setLoadErr("");
     api.getGameResultsPage({ any, limit: PICK_LIMIT, sort: "latest", dateFrom: r.from || undefined, dateTo: r.to || undefined })

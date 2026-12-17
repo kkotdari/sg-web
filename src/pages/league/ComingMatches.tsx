@@ -6,6 +6,7 @@ import { cx } from "../../utils/format";
 import { formatWhen, serverMs } from "../../utils/date";
 import type { LeagueMatchEntry, LeagueMatchTeam } from "../../types";
 import { imgSrc } from "../../utils/imgSrc";
+import { teamTag } from "../../utils/leagueTeam";
 
 export const COMING_WINDOW_MS = 7 * 24 * 3600 * 1000;
 export const COMING_GRACE_MS = 3 * 3600 * 1000;
@@ -47,7 +48,7 @@ function ComingSide({ team }: { team: LeagueMatchTeam | null }) {
     return <div className="scr-coming-side"><span className="scr-coming-tbd">미정</span></div>;
   }
   if (team.members.length === 0) {
-    return <div className="scr-coming-side"><span className="scr-coming-tbd">{team.label}</span></div>;
+    return <div className="scr-coming-side"><span className="scr-coming-tbd">{teamTag(team)}</span></div>;
   }
   const style = {
     "--coming-card-w": `${comingCardWidth(team.members.length)}px`,

@@ -557,6 +557,8 @@ export interface LeaguePoolMember {
 export interface LeagueTeam {
   id: number;
   label: string;
+  /** 팀 이름(외부 팀 · 2026-12-17) — 비면 'A팀' 꼴(utils/leagueTeam). */
+  name?: string;
   size: number;
   roster: LeagueRosterMember[];
 }
@@ -564,6 +566,7 @@ export interface LeagueTeam {
 export interface LeagueMatchTeamRef {
   id: number;
   label: string;
+  name?: string;
 }
 
 /** 경기 한 판의 세트 — 그 세트로 친 게임 결과(고른 것이 있으면)와 이긴 쪽("draw" 무승부 · 2026-10-19) · 손으로 적은 글(게임을 안 이은 세트). */
@@ -660,6 +663,8 @@ export interface LeagueTeamCompositionEntry {
   id: number | null;
   size?: number;
   roster: (number | null)[];
+  /** 팀 이름(2026-12-17) — 빈 글이면 지운다. */
+  name?: string;
 }
 
 export interface MapCanon {
@@ -692,6 +697,7 @@ export interface LeagueMatchMember {
 
 export interface LeagueMatchTeam {
   label: string;
+  name?: string;
   members: LeagueMatchMember[];
 }
 

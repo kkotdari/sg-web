@@ -73,9 +73,10 @@ function rowDesc(item: DisplayItem, view: RowView) {
     const m = item.match;
     const sideText = (t: typeof m.teamA) => (
       t === null ? "미정"
-        : t.members.length === 1 ? t.members[0].nickname
-          : t.members.length > 1 ? `${t.label}팀`
-            : t.label
+        : t.name?.trim() ? t.name.trim()   // 팀 이름(외부 팀 · 2026-12-17)
+          : t.members.length === 1 ? t.members[0].nickname
+            : t.members.length > 1 ? `${t.label}팀`
+              : t.label
     );
     return (
       <>

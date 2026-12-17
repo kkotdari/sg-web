@@ -11,6 +11,7 @@ import { api } from "../../api/client";
 import { useLockBodyScroll } from "../../utils/bodyScrollLock";
 import { cx } from "../../utils/format";
 import { formatWhen } from "../../utils/date";
+import { teamTag, teamTitle } from "../../utils/leagueTeam";
 import type { League, LeagueMatch, LeagueMatchSet, LeagueMatchSide, LeagueTeam } from "../../types";
 
 function cellOf(present: boolean): { w: number; h: number; gap: number } {
@@ -43,7 +44,7 @@ function TeamSlotCard({
   );
   const cols = mode === "team" ? 2 : 1;
   const body = !team ? null : team.roster.length === 0 ? (
-    <span className="scr-league-bracket-team-card-empty-roster">{team.label}팀(로스터 없음)</span>
+    <span className="scr-league-bracket-team-card-empty-roster">{teamTitle(team)}(로스터 없음)</span>
   ) : (
     <div
       className="scr-league-bracket-rgrid"
@@ -62,7 +63,7 @@ function TeamSlotCard({
   return (
     <div className={cardClass}>
       {mode === "team"
-        ? (editSelect ?? (team && <span className="scr-league-bracket-team-card-label">{team.label}</span>))
+        ? (editSelect ?? (team && <span className="scr-league-bracket-team-card-label">{teamTag(team)}</span>))
         : editSelect}
       {body}
     </div>
@@ -112,8 +113,8 @@ function SlotCell({
       options={[
         { value: "", label: "미지정", shortLabel: "-" },
         ...league.teams.map((t) => ({
-          value: String(t.id), label: `${t.label}팀 ${t.roster.map((r) => r.nickname).join(", ") || "로스터 없음"}`,
-          shortLabel: t.label,
+          value: String(t.id), label: `${teamTitle(t)} ${t.roster.map((r) => r.nickname).join(", ") || "로스터 없음"}`,
+          shortLabel: teamTag(t),
         })),
       ]}
       onChange={handleChange}
@@ -219,8 +220,8 @@ function MatchEditModal({
 
   const nameOf = (t: LeagueTeam | null, fallback: string) => {
     if (!t) return fallback;
-    if (league.mode === "individual") return t.roster[0]?.nickname ?? `${t.label}팀`;
-    return `${t.label}팀`;
+    if (league.mode === "individual") return t.roster[0]?.nickname ?? teamTitle(t);
+    return teamTitle(t);
   };
   const canScore = league.bracketLocked && teamA !== null && teamB !== null;
   const scoreNote = league.bracketLocked
@@ -706,7 +707,7 @@ export default function LeagueBracket({
                 }}
                 onDragEnd={() => { dragTeamRef.current = null; setDraggingTeam(false); }}
               >
-                {league.mode === "team" && <span className="scr-league-bracket-rail-label">{t.label}</span>}
+                {league.mode === "team" && <span className="scr-league-bracket-rail-label">{teamTag(t)}</span>}
                 <span className="scr-league-bracket-rail-roster">
                   {t.roster.length === 0
                     ? <span className="scr-league-bracket-rail-empty">로스터 없음</span>

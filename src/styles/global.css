@@ -3383,6 +3383,13 @@ html.scr-light-theme .scr-drawer { border-left-color: rgba(0,0,0,0.12); border-t
 .scr-league-team-label { font-size: var(--fs-body); font-weight: 800; flex: 1 1 auto; }
 .scr-league-pool-add { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .scr-league-pool-select { min-width: 180px; }
+/* 외부인 추가 · 팀 이름 칸(2026-12-17 · 외부 친선) */
+.scr-league-guest-add { display: flex; align-items: center; gap: 6px; }
+.scr-league-guest-input { width: 140px; min-height: 30px; padding: 5px 8px; }
+.scr-league-guest-add .scr-compact-rect-btn { height: 30px; box-sizing: border-box; }
+.scr-league-team-card-head:has(> .scr-league-team-name) .scr-league-team-label { flex: 0 0 auto; }
+.scr-league-team-card-head .scr-league-team-name { flex: 1 1 auto; min-width: 0; width: auto; min-height: 26px; padding: 3px 8px; font-size: var(--fs-caption); margin-right: auto; }
+.scr-league-bracket-team-card-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scr-league-pool-list {
   display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px;
   padding: 8px; border-radius: 10px; border: 1px dashed transparent;
