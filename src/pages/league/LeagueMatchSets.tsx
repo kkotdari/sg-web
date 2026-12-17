@@ -23,9 +23,12 @@ function sideOf(league: League, teamId: number | undefined): Side {
   const team = league.teams.find((t) => t.id === teamId);
   const roster = team?.roster ?? [];
   const side = sideOfPeople(roster.map((r) => ({ id: r.memberId, nick: r.nickname })));
-  /* ★ 외부 팀(2026-12-17, 요청: "외부 친선 · 공방 경기로 뜨겠지? 그것도 결과에 연결 가능한지") — 로스터에 회원이 없으면(외부인만 · 비었어도) ext.
-     옛: 두 편 다 이름이 리플레이에 맞아야 후보였다 → 외부 클랜과 친 판(공방)이 후보에 안 떴다. */
-  return team && roster.every((r) => !r.memberId) ? { ...side, ext: true } : side;
+  /* ★ 외부 팀(2026-12-17, 요청: "외부 친선 · 공방 경기로 뜨겠지? 그것도 결과에 연결 가능한지") — 로스터에 외부인이 하나라도 있거나 비었으면 ext.
+     옛: 두 편 다 이름이 리플레이에 맞아야 후보였다 → 외부 클랜과 친 판(공방)이 후보에 안 떴다.
+     (같은 날 지적: "게임검색이 안나와" — 외부 팀 '일곡'에 회원 한 명이 섞여 '회원 없음' 조건이 꺼졌다 → 외부인 하나라도로.)
+     ext 편의 조회 이름(nicks)은 회원만 — 외부인 이름은 리플레이 아이디와 다를 수 있다. */
+  if (!team || !(roster.length === 0 || roster.some((r) => r.kind !== "member"))) return side;
+  return { ...side, ext: true, nicks: [...new Set(roster.filter((r) => r.kind === "member").map((r) => r.nickname.trim()).filter(Boolean))] };
 }
 
 /** 한 편(사람들) — 게임 슬롯을 회원 id 나 이름으로 그 편에 맞춘다. 배치고사는 한 사람이 한 편이다. */
@@ -93,7 +96,9 @@ export function MatchSets({
   const [candLoading, setCandLoading] = useState(false);
   const loadGames = (r: { from: string; to: string }): void => {
     /* 외부 팀(ext)은 이름이 리플레이에 없을 수 있어 조회 조건에서 뺀다 — 우리 편 이름으로 받고 aSeat 가 거른다. */
-    const groups = [sideA, sideB].filter((sd) => !sd.ext).map((sd) => sd.nicks);
+    /* 조회는 외부 아닌 편의 이름으로 — 둘 다 외부 팀이면 회원 이름이 있는 편으로(없으면 후보 없음). */
+    const plain = [sideA, sideB].filter((sd) => !sd.ext).map((sd) => sd.nicks);
+    const groups = plain.length > 0 ? plain : [sideA, sideB].map((sd) => sd.nicks).filter((g) => g.length > 0).slice(0, 1);
     if (groups.length === 0 || groups.some((g) => g.length === 0)) { setGames([]); return; }
     const any = [...groups.map((g) => g.join("|")), ""].join("\t");
     setCandLoading(true);
