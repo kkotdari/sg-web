@@ -118,7 +118,9 @@ export async function shareToKakao(content: KakaoShareContent): Promise<ShareOut
     } catch {
     }
   }
-  const shareData = { title: content.title, text: content.fallbackText, url: link };
+  /* ★ 글과 링크를 한 글로 — 링크는 제 줄에(2026-12-21, 지적: "게시글 공유 클릭 시 뒤에 제목이 붙어서 링크 타고 가도 안 들어가져").
+     옛 { text, url } 은 받는 앱이 둘을 이어 붙이는 꼴이 앱마다 달라 링크 바로 뒤에 글('[스타게이트] 제목…')이 붙으면 링크가 깨졌다. */
+  const shareData = { title: content.title, text: `${content.fallbackText}\n${link}` };
   if (typeof navigator.share === "function") {
     try {
       await navigator.share(shareData);

@@ -21,8 +21,12 @@ import { holdKeyboard } from "../../utils/keyboardHold";
 
 type View = { kind: "list" } | { kind: "detail"; item: string; path: string };
 
+/* 이미 퍼진 깨진 링크(2026-12-21, 지적: "공유 링크 뒤에 제목이 붙어서 안 들어가져" — '/board/12[스타게이트] 제목…')도 열리게
+   글 번호 뒤에 붙은 글을 떼어 읽는다(새/ 같은 글자 주소는 그대로). */
+const itemOf = (item: string): string => /^\d+\D/.test(item) ? (item.match(/^\d+/) as RegExpMatchArray)[0] : item;
+
 const viewOf = (r: Route, path: string, miss: string | null): View =>
-  (r.item !== null && path !== miss ? { kind: "detail", item: r.item, path } : { kind: "list" });
+  (r.item !== null && path !== miss ? { kind: "detail", item: itemOf(r.item), path } : { kind: "list" });
 
 export default function BoardScreen() {
   return (
