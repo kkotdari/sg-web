@@ -1,14 +1,12 @@
 import { useEffect } from "react";
+import { opensKeyboard } from "../utils/opensKeyboard";
 
 export function useBottomViewportInset() {
   useEffect(() => {
     const vv = window.visualViewport;
     const root = document.documentElement;
     const keyboardOpen = (): boolean => {
-      const el = document.activeElement as HTMLElement | null;
-      if (!el) return false;
-      const tag = el.tagName;
-      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+      return opensKeyboard(document.activeElement);
     };
     const standalone = (): boolean => {
       if (window.matchMedia?.("(display-mode: standalone)").matches) return true;

@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-
-function isEditable(el: Element | null): boolean {
-  if (!(el instanceof HTMLElement)) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
-}
+import { opensKeyboard as isEditable } from "../utils/opensKeyboard";
 
 const COVER_THRESHOLD = 120;
 function keyboardCovering(): boolean {
