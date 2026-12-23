@@ -16,13 +16,12 @@ import { normalizeSearchText } from "../utils/memberSearch";
 import { cx } from "../utils/format";
 import { currentMonthValue } from "../utils/date";
 import type { BalanceSplit } from "../utils/teamBalance";
-import type { BaseRace, GameType, Member, Race, TierEntry } from "../types";
-
-const CLAN_TYPE: GameType = "0102";
+import { ALL_TYPES } from "../pages/stats/statQuery";
+import type { BaseRace, Member, Race, TierEntry } from "../types";
 
 interface Row {
   member: Member;
-  /** 몇 인분(팀전 티어의 잣대) — 기준 달부터 거슬러 판이 넉넉한 첫 달 것(아래 pickMonth ★). 없으면 고를 수 없다. */
+  /** 몇 인분(티어의 잣대) — 기준 달부터 거슬러 판이 넉넉한 첫 달 것(아래 pickMonth ★). 없으면 고를 수 없다. */
   inbun: number | null;
   tier: number | null;
   /** 인분을 잰 판 수(그 달 · 또는 전체 기간). */
@@ -71,7 +70,7 @@ function RosterTeam({ ids, rows, right }: { ids: string[]; rows: Map<string, Row
 }
 
 /* ★ 인분은 **최신 달(이번 달)부터 거슬러 기록이 있는 첫 달**(2026-10-31, 요청: "이번 달 표본이 적거나 없으면 전달 · 없으면 그 전달" · "기준달은 그냥 최신달" ·
-   "최소 기준을 없애고 최근 기록 있는 달로") — 판 수 문턱 없이 그 달 팀전 판이 있으면 그 달 인분. 최근 LOOKBACK_MONTHS 달에 없으면 전체 기간.
+   "최소 기준을 없애고 최근 기록 있는 달로") — 판 수 문턱 없이 그 달 내전 판(팀전 + 1:1 · 2026-12-23)이 있으면 그 달 인분. 최근 LOOKBACK_MONTHS 달에 없으면 전체 기간.
    달별 인분은 통계 응답의 trend(달마다 tier.py 로 그 달 판만 셈). */
 const LOOKBACK_MONTHS = 6;
 const monthEnd = (ym: string): string => {
@@ -96,7 +95,7 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
     let dead = false;
     const memberIds = active.map((m) => m.id);
     /* 한 번에 — 전체 기간(기준 달 끝까지 · 주종족과 마지막 수단의 인분) + 기준 달까지 LOOKBACK_MONTHS 달의 달별 줄(trend). */
-    api.getGameResultStats({ memberIds, matchType: CLAN_TYPE, race: "all", dateTo: monthEnd(refMonth), trendMonths: LOOKBACK_MONTHS, tierByRace: true })
+    api.getGameResultStats({ memberIds, matchType: ALL_TYPES, race: "all", dateTo: monthEnd(refMonth), trendMonths: LOOKBACK_MONTHS, tierByRace: true })
       .then((res) => {
         if (dead) return;
         const allBy = new Map(res.members.map((e) => [e.memberId, e]));
@@ -136,7 +135,7 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
         list.sort((a, b) => Number(a.blocked) - Number(b.blocked) || (b.inbun ?? 0) - (a.inbun ?? 0) || a.member.nickname.localeCompare(b.member.nickname));
         setRows(list);
       })
-      .catch((e: Error) => { if (!dead) { setRows([]); showAlert(e.message || "팀전 기록을 불러오지 못했어요."); } });
+      .catch((e: Error) => { if (!dead) { setRows([]); showAlert(e.message || "내전 기록을 불러오지 못했어요."); } });
     return () => { dead = true; };
   }, [members, refMonth]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -281,7 +280,7 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
               </ul>
 
               <div className="scr-tb-actions">
-                <span className="scr-tb-hint">팀전 티어의 인분(기록이 있는 가장 최근 달)으로 승리 확률이 가장 반반에 가깝게 · 홀수면 n : n+1</span>
+                <span className="scr-tb-hint">통계 티어의 인분(기록이 있는 가장 최근 달)으로 승리 확률이 가장 반반에 가깝게 · 홀수면 n : n+1</span>
                 <button
                   type="button" className="scr-rect-btn"
                   disabled={picked.length < 2} onClick={build}

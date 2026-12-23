@@ -74,7 +74,7 @@ export interface StatGridRow {
   rankScore?: number | null;
 }
 
-/* ★ 팀전 티어 칸(2026-10-27, 요청: "통계에 검색한 조건이 팀전 종류인 경우 팀전 티어 · 컬럼은 유저 옆 · 모바일 유저칸 너비 줄이고") — 셈은 서버(sg-api tier.py · 2026-10-28 처음부터 다시):
+/* ★ 티어 칸(2026-10-27, 요청: "통계에 검색한 조건이 팀전 종류인 경우 팀전 티어 · 컬럼은 유저 옆 · 모바일 유저칸 너비 줄이고") — 셈은 서버(sg-api tier.py · 2026-10-28 처음부터 다시):
    **몇 인분** = 그 기간 EAPM ÷ 120 × 교환비 보정(종족 차이 뺌) × 승패 보정(그 기간 판으로 · 같은 편 · 상대 편으로 예상한 결과와 다를 때 움직인다 · 편의 힘은 센 사람에게
    무게를 더 준 q 제곱 평균 · 기간 뒤 판은 안 써서 지난 달 티어가 고정).
    1.6(2026-10-28 · 옛 1.5) / 1.00 / 0.80 인분 기준선에 바로 댄다(절대 기준 · 빈 등급 있음). 1 이 가장 높다.
@@ -92,7 +92,7 @@ const RP_TIP = "랭크포인트 획득 — 이 기간 1:1 에서 번 점수예�
 /* ★ 인분 풀이(2026-11-13, 요청: "WPA 마우스 오버 설명에 인분에 대한 설명 있어야 할 듯") — 티어 조회의 WPA 칸은 인분(배수)이라 %p 만 적으면 값과 안 맞았다. */
 const WPA_TIP = "WPA — 우리 편이 이길 확률을 얼마나 올렸는지예요.\n숫자는 인분이에요. 1.00이면 평균만큼, 1.20이면 평균보다 20% 더 한 거예요.\n티어가 없는 조회에선 판당 점수로 보여요(1점 = 이길 확률 1%).";
 /** 주종족 묶음 머리 말풍선(2026-11-23). */
-const MRACE_TIP = "대표 종족 — 팀전 전체 월별은 인분이 나온(티어가 붙은) 종족 가운데 인분이 가장 높은 종족 · 그 밖의 조회는 가장 많이 한 종족이에요.";
+const MRACE_TIP = "대표 종족 — 유형 전체 월별은 인분이 나온(티어가 붙은) 종족 가운데 인분이 가장 높은 종족 · 그 밖의 조회는 가장 많이 한 종족이에요.";
 /** ★ 10판 미만 기록은 글자를 연하게(2026-11-23, 요청: "통계에서 10판 미만 기록엔 모두 글자 연하게 처리") — 묶음마다 그 묶음의 판 수로 가른다. */
 
 /* ★ 값 칸의 변화 그래프 손잡이(2026-10-24, 요청: "통계 컬럼 피시는 호버 폰은 클릭시 → 5개월간의 변화 그래프로" · StatTrend.tsx) — 표가 문맥으로 내려 주고
@@ -154,7 +154,7 @@ function WpaCell({ t }: { t?: TierEntry | null }) {
   return <span className="scr-sg-v"><b>{s.slice(0, -1)}</b><i>점</i></span>;
 }
 /** ★ 티어 칸 위아래 표(2026-11-16, 요청: "티어 칸에 위아래 버튼 추가해줘 다이얼 · 이 사람은 점수가 좀 더 높아야 한다 · 낮아야 한다를 점수를 주는 거 ·
- *  사람별로 11월 전체 팀전 티어 조회 때만 · +를 많이 받으면 그만큼 많이 + 미세조정") — ClanStatsScreen 이 열린 달 · 팀전 전체 · 맵 전체에서만 넘긴다.
+ *  사람별로 11월 전체 팀전 티어 조회 때만 · +를 많이 받으면 그만큼 많이 + 미세조정") — ClanStatsScreen 이 열린 달 · 유형 전체 · 맵 전체에서만 넘긴다.
  *  종합 칸(사람마다 하나)에만 · 내 줄은 빈 자리 · 다시 누르면 거둔다 · 누가 줬는지는 서버도 안 내보낸다(sg-api tier_votes). 덤은 서버가 인분에 더해 온다(TierEntry.vote). */
 export interface StatVoteCtl {
   mine: Record<string, number>;
@@ -268,7 +268,7 @@ function WhoPlain({ member }: { member: Member }) {
 }
 
 /* ★★ 종족별 티어 표(2026-11-04, 요청: "종족별 티어로 변경 · 전체 티어는 이제 없음 · 통계에도 전체 칸 자체를 지우고 주종족 칸도 지움") — 묶음은 테란 · 프로토스 · 저그 셋뿐이고
-   묶음마다 [티어 | 게임수 | 승률 | 교환비 | APM | EAPM](티어는 팀전 · 맵 전체 조회에서만 · sg-api tierByRace — 그 종족으로 한 판만으로 잰 인분). 옛 [전체 · 주종족] 묶음 ·
+   묶음마다 [티어 | 게임수 | 승률 | 교환비 | APM | EAPM](티어는 유형 전체의 한 달 조회에서만 · sg-api tierByRace — 그 종족으로 한 판만으로 잰 인분). 옛 [전체 · 주종족] 묶음 ·
    보기 모드 라디오 · 유저 옆 전체 티어 칸은 걷었다. 폰: 넓은 폰은 PC 와 같은 칸 · 좁은 폰은 종족마다 [티어 | 게임수](티어 칸이 없는 조회는 [게임수 | 승률]).
    평균 줄: 티어는 "-" · 나머지는 그 종족으로 뛴 클랜원 판. */
 /** 종족 판 근거값(티어 칸 팝업 · 위 TierCell more · 셈 표가 없는 옛 응답일 때만 보인다) — 게임수 · 승률 · WPA · 교환 이득 · 교전 참여 · 생산 · APM · EAPM. */
@@ -333,7 +333,7 @@ function RaceCells({ s, t, race, member, clan, tier, noWpa, mobile, main, rp }: 
 const MAIN_ORDER: readonly BaseRace[] = ["테란", "프로토스", "저그"];
 const RACE_CODE: Record<BaseRace, "t" | "p" | "z"> = { 테란: "t", 프로토스: "p", 저그: "z" };
 function MainCells({ row, clan, mobile }: { row: StatGridRow; clan?: boolean; mobile?: boolean }) {
-  /* ★ 모든 조회에 종족 칸(2026-11-26, 요청: "종족은 모든 필터에서 다 나오고") — 서버 대표 종족(mainRace · 팀전 티어 조회만)이 없으면 그 조회에서 가장 많이 한 종족 하나. */
+  /* ★ 모든 조회에 종족 칸(2026-11-26, 요청: "종족은 모든 필터에서 다 나오고") — 서버 대표 종족(mainRace · 티어 조회만)이 없으면 그 조회에서 가장 많이 한 종족 하나. */
   const most = MAIN_ORDER.reduce<BaseRace | null>((b, r) => ((row.byRace?.[r]?.plays ?? 0) > (b ? row.byRace?.[b]?.plays ?? 0 : 0) ? r : b), null);
   const mains = clan ? [] : row.mainRace ? [row.mainRace] : most ? [most] : [];
   const m = cx(mobile && "scr-sg-mnum");
@@ -419,7 +419,7 @@ export function WpaHelp() {
 
 
 export default function StatGrid({ clan, rows, mobile, sortKeys, onSortKeys, multi, trend, tier = false, noWpa = false, rankPts = false, showRaces = false, onVisW, vote = null }: SortProps & {
-  /** 티어 칸 위아래 표(위 StatVoteCtl ★) — 열린 달 · 팀전 전체 · 맵 전체 · 로그인한 사람에게만. */
+  /** 티어 칸 위아래 표(위 StatVoteCtl ★) — 열린 달 · 유형 전체 · 맵 전체 · 로그인한 사람에게만. */
   vote?: StatVoteCtl | null;
   /** 클랜원 전체(맨 위 줄) — 없으면 안 선다. */
   clan: { stats: MemberStats; byRace?: Partial<Record<BaseRace, MemberStats>>; main?: MemberStats | null } | null;
@@ -427,7 +427,7 @@ export default function StatGrid({ clan, rows, mobile, sortKeys, onSortKeys, mul
   mobile: boolean;
   /** 다섯 달 변화 자료(StatTrend) — 없으면 칸에 손잡이가 없다. */
   trend: StatTrendData | null;
-  /** 팀전 티어 칸(유저 옆 · 팀전 조회에서만 — 위 TierCell ★). */
+  /** 티어 칸(유저 옆 · 유형 전체의 한 달 조회에서만 — 위 TierCell ★). */
   tier?: boolean;
   /** WPA 칸을 안 세운다 — 1:1 조회(2026-11-17, 요청: "1:1 선택시 WPA 컬럼은 제거") · 티어 조회(tier)는 WPA/티어 칸이라 안 탄다. */
   noWpa?: boolean;
@@ -649,37 +649,5 @@ export default function StatGrid({ clan, rows, mobile, sortKeys, onSortKeys, mul
     {popEl}
     </VoteCtx.Provider>
     </TrendCtx.Provider>
-  );
-}
-
-/** 종족구성별 전적 — 위 표와 같은 꼴(머리 줄 · 칸 선 · 2026-10-20, 요청: "종족구성별 전적 부분도 예쁘게 테마에 맞춰"). */
-/** 판이 이만큼 이하인 구성은 줄째 연하게(2026-11-18 · 아래 CompGrid ★). */
-const COMP_FEW = 5;
-/* ★ 종족구성별 전적 = 동일구성 제외만(2026-11-18, 요청: "동일구성 포함은 보여줄 의미가 없어 보임 · 그냥 동일구성 제외로 보여주고 머리 헤더 제거") — [구성 | 경기 | 승률] 한 줄 머리.
-   경기 · 승률 = 같은 구성끼리 맞붙은 판(3프 vs 3프 …)을 뺀 것(ClanStatsScreen CompRecords ★ — 차례도 그 승률로). 판이 다섯 이하인 구성은 줄째 연하게.
-   옛(같은 날): 묶음 머리 두 줄 [동일구성 제외 · 포함] × [경기 · 승률] → 그 전 [경기 | 승률 | 동일구성 제외 승률]. */
-export function CompGrid({ rows }: { rows: { label: string; plays: number; winRate: number | null }[] }) {
-  return (
-    <section className="scr-sg-comp-wrap" aria-label="종족구성별 전적">
-      <h3 className="scr-sg-title">종족구성별 전적<span className="scr-sg-title-note">같은 구성끼리 붙은 판은 빼고 셌어요</span></h3>
-      {rows.length === 0 ? <p className="scr-clan-panel-empty">기록이 없어요</p> : (
-        <div className="scr-sg scr-sg-comp" role="table">
-          <div className="scr-sg-row scr-sg-head" role="row">
-            <span className="scr-sg-c scr-sg-who">종족 구성</span>
-            <span className="scr-sg-c">경기</span>
-            <span className="scr-sg-c">승률</span>
-          </div>
-          {rows.map((c) => (
-            <div key={c.label} className={cx("scr-sg-row", c.plays <= COMP_FEW && "is-few")}>
-              <span className="scr-sg-c scr-sg-who"><span className="scr-sg-comp-label">{c.label}</span></span>
-              <span className="scr-sg-c"><Num v={c.plays.toLocaleString()} unit="판" /></span>
-              <span className="scr-sg-c scr-sg-comp-rate">
-                <Num v={c.winRate} unit="%" />
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }

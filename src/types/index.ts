@@ -10,6 +10,8 @@ export type { Race };
 export type GameOutcome = "team1" | "team2" | "draw" | "not_held" | "unknown";
 
 export type GameType = "0101" | "0102" | "0103";
+/** 통계 조회의 '전체'(팀전 + 1:1 · 2026-12-23) — 조회 조건(matchType)으로만 쓴다. 판의 종류가 아니다. */
+export type StatsAllTypes = "0101,0102";
 
 export type MemberStatus = "pending" | "active" | "suspended" | "withdrawn";
 
@@ -109,7 +111,7 @@ export interface GameCurve {
   vl?: number[];
   sk?: number[];
   sl?: number[];
-  /** ★ 분마다 그 앞 1분 동안의 WPA(점 = 이길 확률 %p · sg-api 2026-11-13 · 데이터 창 WPA 탭) — 누적은 화면이 더한다. 팀전 내전에 재료가 없으면 빈 줄. */
+  /** ★ 분마다 그 앞 1분 동안의 WPA(점 = 이길 확률 %p · sg-api 2026-11-13 · 데이터 창 WPA 탭) — 누적은 화면이 더한다. 내전(팀전 · 1:1)이 아니거나 재료가 없으면 빈 줄. */
   wp?: number[];
   /** 모든 건물의 생애(초) — t 처음 종류 · s 짓기 시작 · d 다 지음(못 지었으면 null) · e 사라짐(끝까지 남았으면 null)
    *  · m 변태들 [새 종류, 변태 시작, 다 됨(못 됐으면 null)](해처리 → 레어 · 크립 → 성큰 …) · PC 건설 줄. */
@@ -391,7 +393,7 @@ export interface MemberStatsEntry {
   sigma: number | null;
   ratingGames: number | null;
   provisional: boolean | null;
-  /** 팀전 티어(sg-api tier.py · 2026-10-27) — 팀전 조회에서만 · 1 이 가장 높다. */
+  /** 티어(sg-api tier.py · 2026-10-27) — 화면은 통계 '전체'(팀전 + 1:1 · 2026-12-23) 조회의 값을 쓴다 · 1 이 가장 높다. */
   tier?: TierEntry | null;
   /** 주종 티어(sg-api mainTier · 2026-11-23) — 주종족 판만 합친 종합(tier 는 전 종족). */
   mainTier?: TierEntry | null;
@@ -401,7 +403,7 @@ export interface MemberStatsEntry {
   tierByRace?: Record<string, TierEntry> | null;
 }
 
-/** 팀전 티어(sg-api tier.py · 2026-10-28 처음부터 다시) — tier/score 는 판이 열 미만이면 null. 인분 = 그 기간 EAPM ÷ 120 × 교환비 보정(cbt) × 승패 보정(adj · 그 기간 판으로). 옛 모형의 칸(dmg · wk · res · sup · prod · skill · eco · arm · expWin · level)은 늘 null. */
+/** 티어(sg-api tier.py · 2026-10-28 처음부터 다시) — tier/score 는 판이 열 미만이면 null. 인분 = 그 기간 EAPM ÷ 120 × 교환비 보정(cbt) × 승패 보정(adj · 그 기간 판으로). 옛 모형의 칸(dmg · wk · res · sup · prod · skill · eco · arm · expWin · level)은 늘 null. */
 export interface TierEntry {
   tier: number | null;
   tiers: number;
@@ -434,7 +436,7 @@ export interface TierEntry {
   statInbun?: number | null;
   /** = inbun(정렬이 쓴다). */
   stdInbun?: number | null;
-  /** 보정 교환비(그 기간 · 표의 교환비 칸 · 2026-10-28) — 종족 몫 · 상대 세기 몫을 뺀 교환비(1 = 보통 · 맵 탭과 상관없이 전체 맵 팀전 판). */
+  /** 보정 교환비(그 기간 · 표의 교환비 칸 · 2026-10-28) — 종족 몫 · 상대 세기 몫을 뺀 교환비(1 = 보통 · 맵 탭과 상관없이 전체 맵 판). */
   ex?: number | null;
   /** 주종족(2026-11-04) — 이 티어를 낸 종족들(그 기간 판 30% 이상). */
   mains?: string[] | null;
@@ -449,7 +451,7 @@ export interface TierEntry {
   wpaParts?: number[] | null;
   /** ★ WPA 몫의 인분 [방어 · 공격 · 합류 · 정찰](1 = 그 조회 판 평균 · sg-api 2026-11-13 · 합류 = 옛 헬프 · 장악은 걷음 — 옛 응답은 [… · 장악 · 정찰] 다섯) — WPA 팝업. */
   wpaInbun?: number[] | null;
-  /** ★ 위아래 표로 더한 인분(2026-11-16 · sg-api tier.VOTE_STEP · 11월 팀전 전체 · 맵 전체만) — inbun · stdInbun · tier 는 이미 더한 값. */
+  /** ★ 위아래 표로 더한 인분(2026-11-16 · sg-api tier.VOTE_STEP · 11월 유형 전체 · 맵 전체만) — inbun · stdInbun · tier 는 이미 더한 값. */
   vote?: number | null;
 }
 
@@ -489,6 +491,8 @@ export interface GameResultStatsResponse {
   clanFormats: ClanBreakdownEntry[];
   clanComps?: ClanCompEntry[];
   clanCompVs?: ClanCompVsEntry[];
+  /** 이 조회의 경기 수(2026-12-23) — 옛 서버의 응답엔 없다. */
+  clanGames?: number | null;
   /** 달별 변화("YYYY-MM" → 사람 줄들) — trendMonths 를 줬을 때만(2026-10-24 · 통계 변화 그래프). */
   trend?: Record<string, MemberStatsEntry[]> | null;
   /** 달별 평균 줄 · 달별 경기 수(2026-10-25 · 평균 행의 변화 그래프) — trend 와 같은 열쇠. */

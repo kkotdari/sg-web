@@ -1080,10 +1080,6 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
 .scr-stats-screen-v2 > .scr-v2-toolbar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "filter"; row-gap: 8px; }
 .scr-stats-screen-v2 > .scr-v2-toolbar > .scr-stats-filter-row { grid-area: filter; transform: none; }
 
-.scr-clan-dash {
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 14px 0 18px;
-}
 /* 글귀(N명)와 단추를 **가운데로** 맞춘다(2026-10, 지적: "N명하고 전부 펼치기 버튼 높이 안맞음") — 단추는 안에 아이콘이 있어
    글줄 바닥(baseline)으로는 안 맞는다. */
 .scr-clan-dash-head { display: flex; align-items: center; gap: 8px; }
@@ -1102,8 +1098,8 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
 /* 통계 유저 검색 = 칩 입력(ChipInput · 게임 검색폼 칸과 같은 꼴 · 2026-10-21) — 옛 검색창(.scr-filter-inline-stack)의 아래 틈 14px 그대로. */
 .scr-stats-search { margin: 0 0 14px; }
 .scr-stats-search > .scr-gs-chips { min-height: 38px; padding: 3px 8px; }
-/* 통계 화면 맨 위 규모 탭(팀전 전체 · 4:4 · 3:3 · 2:2 · 1:1 · 2026-10-20). */
-/* 맵 탭은 규모 탭 바로 밑 — 위 줄과 붙인다(2026-10-20) · 글자는 규모 탭과 같은 크기(2026-10-22, 요청: "맵은 구성과 폰트 크기 같게" — 옛: 한 치 작게 fs-11).
+/* 통계 화면 맨 위 유형 탭(전체 | 1:1 · 2026-12-23 · 옛: 팀전 전체 · 4:4 · 3:3 · 2:2 | 1:1). */
+/* 맵 탭은 유형 탭 바로 밑 — 위 줄과 붙인다(2026-10-20) · 글자는 규모 탭과 같은 크기(2026-10-22, 요청: "맵은 구성과 폰트 크기 같게" — 옛: 한 치 작게 fs-11).
    ★ 줄 앞 라벨(2026-11-16, 요청: "팀 구성과 맵에 라벨 붙여주고") — 줄(.scr-stats-tab-line)이 틈을 쥐고 · 라벨 폭을 맞춰 두 줄 탭이 같은 x 에서 시작한다. */
 .scr-stats-tab-line { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 0 10px; }
 .scr-stats-tab-line:has(+ .scr-stats-tab-line) { margin-bottom: 4px; }
@@ -1131,7 +1127,6 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
    있어 카드의 왼쪽 맞춤을 조용히 덮었다(지적: 폰에서 "닉네임이 한가운데" · PC 도 10em 칸 안에서 가운데였다). 한 겹 더 짚어(0,3,0) 못 박는다. */
 /* 글자는 **세 단**이다(2026-10, 요청) — 타이틀의 제목·닉네임 16 > 라벨과 카드 헤더의 제목(테란 · 테2프1저1) 14 > 값·단위 13.
    ⚠ 목록 판의 .scr-stats-list-panel-v2 .scr-stat-name-btn 의 var(--fs-body)(아래 · 0,2,0)를 덮으려면 0,3,0 이어야 한다. */
-.scr-clan-panel-empty { margin: 0; font-size: 12px; color: var(--text-dim); }
 .scr-stats-list-panel-v2 { position: relative; }
 .scr-stats-list-panel-busy { pointer-events: none; }
 .scr-stats-list-panel-busy .scr-empty {
@@ -1399,7 +1394,7 @@ html.scr-page-bg.scr-page-bg-light.scr-light-theme .scr-main::before {
   -webkit-tap-highlight-color: transparent;
 }
 .scr-feed-game-tab.is-on, .scr-line-tab-btn.is-on { color: var(--btn-fill-text); background: var(--btn-fill-bg); }
-/* 탭 무리 사이 구분선(2026-10-26 · 통계 규모 탭의 팀전 | 1:1) */
+/* 탭 무리 사이 구분선(2026-10-26 · 통계 유형 탭의 전체 | 1:1) */
 .scr-line-tab-sep { align-self: center; padding: 0 6px; font-size: var(--fs-caption); line-height: 1.2; color: var(--dim); user-select: none; }
 @media (hover: hover) {
   .scr-feed-game-tab:hover:not(.is-on), .scr-line-tab-btn:hover:not(.is-on) { color: var(--text); }
@@ -5388,7 +5383,7 @@ html.scr-light-theme .scr-league-tag { color: color-mix(in srgb, var(--lighting-
   overflow: hidden; border-radius: var(--radius-sm);   /* 활동 목록과 같은 곡률(PC 8 · 폰 3 — 2026-10-22, 요청: "통계 · 게임 목록 테두리 둥글게 활동 목록처럼") · 바깥 테두리는 걷었다(같은 날 "테두리만 빼기로" — 게임 목록 표처럼 머리 칠이 시작을 말한다) */
   font-size: var(--fs-caption); color: var(--text);
 }
-/* 팀전 티어 칸(StatGrid TierCell · 2026-10-27, 요청: "팀전 티어 · 컬럼은 유저 옆") — 유저 칸 바로 뒤 64px. */
+/* 티어 칸(StatGrid TierCell · 2026-10-27, 요청: "팀전 티어 · 컬럼은 유저 옆") — 유저 칸 바로 뒤 64px. */
 .scr-sg.has-tier { grid-template-columns: minmax(160px, 2fr) 64px 84px 84px 96px 72px 60px 60px repeat(3, minmax(60px, .8fr) minmax(58px, .7fr)); }
 .scr-sg-tier {
   display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border-radius: 5px;   /* 정사각 둥근 네모(2026-10-27, 요청: "티어 배지는 둥근네모로 정사각") */
@@ -5531,7 +5526,7 @@ html.scr-light-theme .scr-league-tag { color: color-mix(in srgb, var(--lighting-
 .scr-sg.is-m .scr-sg-wt-v { font-size: 11px; letter-spacing: -0.03em; }
 .scr-sg.is-m .scr-sg-wt > .scr-sg-tier { width: 16px; height: 16px; border-radius: 3px; font-size: 10px; }
 .scr-sg.is-m .scr-sg-wt-gap { width: 16px; }
-/* ★ 티어 칸 위아래 표(StatGrid VoteDial · 2026-11-16 · 11월 팀전 전체 · 맵 전체) — 배지 오른쪽 세로 두 단추 · 내 표는 칠함 · 내 줄은 빈 자리.
+/* ★ 티어 칸 위아래 표(StatGrid VoteDial · 2026-11-16 · 11월 유형 전체 · 맵 전체) — 배지 오른쪽 세로 두 단추 · 내 표는 칠함 · 내 줄은 빈 자리.
    표로 더한 점수(VoteMark)는 점수 오른쪽 위 작은 글자 — 자리를 안 먹어 숫자 줄이 그대로다. */
 .scr-sg-wt-v { position: relative; }
 .scr-sg-vote { display: inline-flex; flex-direction: column; gap: 2px; margin-left: -3px; }
@@ -5626,15 +5621,7 @@ html.scr-light-theme .scr-league-tag { color: color-mix(in srgb, var(--lighting-
 .scr-sg.is-m .scr-sg-c:not(.scr-sg-who) { padding-left: 2px; padding-right: 2px; }
 .scr-sg.is-m .scr-sg-avatar { cursor: inherit; }   /* 폰 아바타는 단추가 아니다(WhoPlain) */
 
-/* 종족구성별 전적(CompGrid) — 위 표와 같은 칸 꼴 · [구성 | 경기 | 승률(+막대)] · 폭은 내용만큼(최대 560). */
-.scr-sg-comp-wrap { margin: 4px 0 14px; }
-.scr-sg-title { margin: 0 0 6px; font-size: var(--fs-body); font-weight: 800; color: var(--text); }
-.scr-sg.scr-sg-comp { grid-template-columns: minmax(120px, 1fr) 84px 120px; max-width: 560px; }   /* [구성 | 경기 | 승률] — 동일구성 제외만(2026-11-18 · 같은 날 네 칸 · 다섯 칸 시안을 거쳐 옛 세 칸 틀로) */
-.scr-sg-title-note { margin-left: 8px; font-size: var(--fs-micro, 12px); font-weight: 500; color: var(--dim); }
-.scr-sg-comp .scr-sg-row.is-few > .scr-sg-c > * { opacity: 0.42; }   /* 판 다섯 이하 구성(2026-11-18 · StatGrid COMP_FEW) — 글자만(같은 날 지적: "글자만인데 그리드 선까지 흐려져서" — 옛: 칸째 흐려 칸 선도 옅어졌다) */
-.scr-sg-comp-label { font-weight: 700; color: var(--muted); }
-.scr-sg-comp-rate { gap: 8px; }
-.scr-sg.scr-sg-comp .scr-sg-c { padding-top: 7px; padding-bottom: 7px; }
+/* (걷음 2026-12-23 · 유형 탭이 전체 | 1:1 둘이 되며) 종족구성별 전적 표(.scr-sg-comp · .scr-sg-title). */
 
 /* ★★ 게임 목록 검색폼(GameSearchForm · 2026-10-20) — 접힌 머리 줄(조건 칩 요약) + 펼친 칸들. 칸은 PC 두 열 · 폰 한 열. */
 /* 테두리 걷음 — 바탕 칠 0.02 → 0.05 로 상자를 말한다(2026-10-22, 요청: "검색 조건 테두리 제거"). */
@@ -6102,9 +6089,8 @@ html.scr-light-theme .scr-bbs-new { color: #fff; }
 
 /* ★ PC 통계 묶음 다섯 칸(2026-11-03, 요청: "경기수/승률/교환비/APM/EAPM 다섯 컬럼을 똑같이 전체/테란/프로토스/저그 반복 · 칸 모양도 똑같이 · 폭이 모자랄 테니 페이지 폭 넓히고") —
    유저 · (티어) · 묶음 넷 × [게임수 | 승률 | 교환비 | APM | EAPM] 같은 폭 · 묶음 머리는 다섯 칸을 덮고 · 묶음 첫 칸에 왼 선. 통계 화면만 1480 까지 넓힌다(다른 목록은 1080 그대로). 폰(.is-m)은 안 탄다. */
-/* 종족구성별 전적 표(.scr-sg-comp · 세 칸)는 뺀다(2026-11-06, 지적: "여기 깨진다" — 이 규칙의 무게(0,3,0)가 그 표의 세 칸 틀을 이겨 21칸으로 흘렀다). */
-.scr-sg.has-tier:not(.is-m):not(.scr-sg-comp) { grid-template-columns: minmax(150px, 1.6fr) 56px repeat(20, minmax(50px, 1fr)); }
-.scr-sg:not(.is-m):not(.has-tier):not(.scr-sg-comp) { grid-template-columns: minmax(150px, 1.6fr) repeat(20, minmax(50px, 1fr)); }
+.scr-sg.has-tier:not(.is-m) { grid-template-columns: minmax(150px, 1.6fr) 56px repeat(20, minmax(50px, 1fr)); }
+.scr-sg:not(.is-m):not(.has-tier) { grid-template-columns: minmax(150px, 1.6fr) repeat(20, minmax(50px, 1fr)); }
 .scr-sg-head > .scr-sg-hgroup.scr-sg-hgroup5 { grid-column: span 5; }
 .scr-sg:not(.is-m) .scr-sg-gstart { box-shadow: inset 1px 0 0 var(--line-faint); }
 /* 주종족 글자(StatGrid Mains · 2026-11-04) — 게임수 앞에 작고 옅게(T · P · Z). */

@@ -12,10 +12,10 @@ import MonthCalendar from "../../components/common/MonthCalendar";
 import DayRangePicker from "../../components/common/DayRangePicker";
 import { currentMonthValue, fmt, MONTH_PERIOD_RE, monthPeriodLabel, serverMs, shiftMonthValue } from "../../utils/date";
 import {
-  CLAN_TYPE, DAY_PERIOD_RE, MAP_DEFAULT, MAP_TABS, mapTabOf, monthOfPeriod, PERIOD_ALL, PERIOD_TODAY, SIZE_TABS, sizeTabOf, SOLO_TYPE, statRange, todayDay, useTodayFrom,
+  DAY_PERIOD_RE, KIND_TABS, kindQuery, kindTabOf, MAP_DEFAULT, MAP_TABS, mapTabOf, monthOfPeriod, PERIOD_ALL, PERIOD_TODAY, statRange, todayDay, useTodayFrom,
 } from "../stats/statQuery";
 import SnapButton from "../../components/common/SnapButton";
-import StatGrid, { CompGrid, WpaHelp, type StatSortKey, type StatVoteCtl } from "../stats/StatGrid";
+import StatGrid, { WpaHelp, type StatSortKey, type StatVoteCtl } from "../stats/StatGrid";
 import { calcRowOf, combinedTier, statTrendMonths, wpaOf, type StatTrendData, type TrendEntry } from "../stats/StatTrend";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useAppStore } from "../../store/appStore";
@@ -25,7 +25,7 @@ import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { cx } from "../../utils/format";
 import { showToast } from "../../components/common/Toast";
 import StatsPoll from "../../components/stats/StatsPoll";
-import type { BaseRace, ClanBreakdownEntry, ClanCompEntry, ClanCompVsEntry, GameResultStatsResponse, Member, MemberStats, MemberStatsEntry } from "../../types";
+import type { BaseRace, GameResultStatsResponse, Member, MemberStats, MemberStatsEntry } from "../../types";
 
 /* (걷음 2026-11-17, 요청: 정렬 줄 왼쪽 "정렬 · 여러 기준 · 종합 WPA/티어" 제거) 정렬 자 이름(sortLabel · 정렬 줄 "정렬: 전체 승률 › APM") — 고른 자는 표 머리 화살표가 보인다. */
 
@@ -46,24 +46,8 @@ const EMPTY_STATS: MemberStats = {
   avgApm: null, avgEapm: null, avgCmd: null, avgEcmd: null, avgBuild: null, truthMix: null, avgWorker5: null, mixPlays: null, mixSeconds: null, upPlays: null,
 };
 
-/** 종족구성별 전적 — 화면 탭이 고른 규모(4:4 · 3:3 · 2:2) 한 가지만(2026-10-20). 받아 둔 줄을 그 규모로 **걸러서** 그린다 —
- *  탭을 바꾼 순간 새 자료가 오기 전까지 옛 자료(다른 규모 · 팀전 전체의 모든 구성)가 비치던 것을 막는다(요청: "4:4 탭 등 선택시 전체 구성이 떴다가
- *  4:4만 나오는 문제 · 전체 구성은 이제 쓸 일 없어"). */
-/* ★ 동일 구성 판 뺀 승률(2026-11-18, 요청: "승률 옆에 동일구성간 게임 제외 승률도 넣어줘") — 같은 구성끼리 맞붙은 판(3프 vs 3프 …)은 한 판이 그 줄에 두 번(양편) 잡혀
-   이기고 지는 것이 늘 반반이라 승률을 50% 쪽으로 끈다. 응답의 맞대결 전적(clanCompVs · a = b 인 줄 · 한 판 한 번)을 빼고 다시 센다:
-   이긴 판 −(a 승 + b 승) · 승패가 난 판(이김 + 짐 + 무) −2 ×(a 승 + b 승 + 무). 결과를 모르는 판은 원래 승률처럼 처음부터 안 센다. 남는 판이 없으면 "-".
-   (같은 날 덧, 요청: "동일구성 포함 · 동일구성 제외로 두 컬럼 나누고 각 컬럼에 두 컬럼씩 — 판수 · 승률") — 제외 쪽 판 수 = 판 −2 × 맞대결 판. */
-function CompRecords({ rows, vs, format }: { rows: ClanCompEntry[]; vs: ClanCompVsEntry[]; format: string }) {
-  const mirror = new Map(vs.filter((v) => v.format === format && v.a === v.b).map((v) => [v.a, v]));
-  /* (같은 날 다시, 요청: "동일구성 포함은 보여줄 의미가 없어 보임 · 동일구성 제외로만") — 표에는 제외한 경기 · 승률만 · 그 승률 높은 차례(같으면 판 많은 쪽) ·
-     같은 구성끼리만 붙어 남는 판이 없는 구성은 뺀다. */
-  return <CompGrid rows={rows.filter((c) => c.format === format).map((c) => {
-    const m = mirror.get(c.label);
-    const won = m ? m.aWins + m.bWins : 0;
-    const decided = c.wins + c.losses + c.draws - 2 * (won + (m?.draws ?? 0));
-    return { label: c.label, plays: c.plays - 2 * (m?.plays ?? 0), winRate: decided > 0 ? Math.round(((c.wins - won) / decided) * 1000) / 10 : null };
-  }).filter((c) => c.plays > 0).sort((a, b) => (b.winRate ?? -1) - (a.winRate ?? -1) || b.plays - a.plays || a.label.localeCompare(b.label))} />;
-}
+/* (걷음 2026-12-23, 요청: "유형 구분 없애기") 종족구성별 전적(CompRecords · 2026-10-20) — 4:4 · 3:3 · 2:2 를 골랐을 때만 서던 표라 그 탭들이 없어지며 설 자리가 없다
+   (전체에는 안 보인다 — 2026-10-20, 요청: "팀전 전체에서 종족구성별 전적 숨기기"). 옛 코드는 git 기록에 · 서버는 팀전만 묻는 조회(0102)에 아직 clanComps 를 낸다. */
 
 /** 주소 u= → 칩. 칩 배열(JSON)이 아니면 옛 한 줄 검색어 — 띄어쓰기·쉼표로 끊는다. */
 function chipsOfUrl(raw: string): string[] {
@@ -207,20 +191,21 @@ export default function ClanStatsScreen() {
   const [periodRaw, setPeriod] = useUrlState("period", currentMonthValue());
   const monthSel = monthOfPeriod(periodRaw);
   const period = monthSel ?? periodRaw;
-  const [sizeRaw, setSize] = useUrlState("size", "team");
-  const size = sizeTabOf(sizeRaw);
+  /* 유형 = 전체 | 1:1(2026-12-23 · statQuery KIND_TABS ★) — 주소 열쇠는 옛 이름 size 그대로(?size=1 링크가 살아 있게 · 옛 규모 값은 전체로 읽는다). */
+  const [kindRaw, setKind] = useUrlState("size", "all");
+  const kind = kindTabOf(kindRaw);
   const [mapRaw, setMap] = useUrlState("map", MAP_DEFAULT);
   const mapTab = mapTabOf(mapRaw);
-  /* ★ 티어(와 보정교환비)는 **팀전 전체 · 맵 전체**일 때만(2026-10-28, 요청: "티어는 맵 전체일 때만 표시 · 팀전 전체 맵 전체일 때만") — 티어는 전체 맵 팀전 판으로
-     매기므로 그 조회에서만 칸의 게임수 · 승률과 같은 판을 본다. 옛: 1:1 이 아니면 늘. */
-  /* (2026-11-10, 요청: "통계에 맵 필터 있잖아 · 그거별로 조회 시 티어 나오게") — 맵 탭에서도 보인다: 서버가 그 맵 판으로 티어를 낸다(tier_rows map_group). 팀전만은 그대로. */
+  /* ★ 티어는 **유형 전체**일 때만(2026-10-28, 요청: "티어는 맵 전체일 때만 표시 · 팀전 전체 맵 전체일 때만") — 티어는 내전 전체(팀전 + 1:1 · 2026-12-23,
+     요청: "티어도 일대일 포함 내전 전체로") 판으로 매기므로 그 조회에서만 칸의 게임수 · 승률과 같은 판을 본다. */
+  /* (2026-11-10, 요청: "통계에 맵 필터 있잖아 · 그거별로 조회 시 티어 나오게") — 맵 탭에서도 보인다: 서버가 그 맵 판으로 티어를 낸다(tier_rows map_group). */
   /* ★ 티어 · 인분은 **한 달 조회에서만**(2026-11-23 저녁, 요청: "통계 기간 지정에서는 인분 티어 제거 · 티어는 월별에서만 나오면 돼") — 날짜 지정 · 전체 기간 · 오늘은
-     티어 칸 대신 티어 없는 조회와 같은 칸(게임수 · 승률 · WPA …). 옛: 팀전이면 기간과 상관없이. */
-  const showTier = size === "team" && monthSel !== null;
-  /* ★ 티어 칸 위아래 표(StatGrid StatVoteCtl ★ · 2026-11-16, 요청: "사람별로 11월 전체 팀전 티어 조회 때만") — 한 달 · 팀전 전체 · 맵 전체 · 로그인한 사람에게,
+     티어 칸 대신 티어 없는 조회와 같은 칸(게임수 · 승률 · WPA …). 옛: 기간과 상관없이. */
+  const showTier = kind === "all" && monthSel !== null;
+  /* ★ 티어 칸 위아래 표(StatGrid StatVoteCtl ★ · 2026-11-16, 요청: "사람별로 11월 전체 팀전 티어 조회 때만") — 한 달 · 유형 전체 · 맵 전체 · 로그인한 사람에게,
      서버가 그 달을 열어 둔 때만(sg-api tier_votes VOTE_MONTHS) 다이얼이 선다. 누르면 내 표를 바로 바꾸고(낙관) 서버에 낸 뒤 표를 다시 받는다(덤 · 티어 · 차례가 서버 셈으로). */
   const me = useAppStore((s) => s.user);
-  const voteMonth = TIER_VOTE_ON && monthSel !== null && size === "team" && mapTab === "all" && me ? monthSel : null;
+  const voteMonth = TIER_VOTE_ON && monthSel !== null && kind === "all" && mapTab === "all" && me ? monthSel : null;
   const [voteMine, setVoteMine] = useState<{ month: string; mine: Record<string, number> } | null>(null);
   const [voteBusy, setVoteBusy] = useState<string | null>(null);
   const [statsTick, setStatsTick] = useState(0);
@@ -257,10 +242,10 @@ export default function ClanStatsScreen() {
     /* 랭크포인트(rp)는 1:1 에만 있는 칸(아래 ★ 래더 합침) — 다른 조회에선 그 자를 뺀다. */
     if (showTier) { const t = sortKeys.filter((k) => k !== "rp"); return t.length > 0 ? t : [DEFAULT_SORT]; }
     /* 1:1 은 WPA 칸도 없다(2026-11-17 · StatGrid noWpa) — 그 자로는 줄 세우지 않는다. */
-    const rest = sortKeys.filter((k) => k !== "tier" && !k.endsWith(":tier") && k !== "wpa" && !k.endsWith(":wpa") && !(size !== "1" && k === "rp"));
+    const rest = sortKeys.filter((k) => k !== "tier" && !k.endsWith(":tier") && k !== "wpa" && !k.endsWith(":wpa") && !(kind !== "1" && k === "rp"));
     /* 1:1 의 기본 = 랭크포인트 획득 내림차순(래더 표의 순서 · 2026-11-18) · 그 밖은 전체 승률. */
-    return rest.length > 0 ? rest : [size === "1" ? "rp" : "rate"];
-  }, [sortKeys, showTier, size]);
+    return rest.length > 0 ? rest : [kind === "1" ? "rp" : "rate"];
+  }, [sortKeys, showTier, kind]);
   useEffect(() => () => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has("period") && !q.has("size") && !q.has("map")) return;
@@ -298,7 +283,7 @@ export default function ClanStatsScreen() {
   const filterOn = mapTab !== MAP_DEFAULT || users.length > 0;   // 접힌 채 안 보이는 거르기만(유형은 늘 보인다 · 2026-11-30)
   const queryKey = useMemo(
     () => ({
-      /* 서버엔 늘 클랜원 전부 — 클랜원 전체 줄·종족구성별 전적이 유저 검색에 안 흔들리게(2026-10-21, 요청: "유저 필터가 들어가도 클랜원 전체 데이터는
+      /* 서버엔 늘 클랜원 전부 — 클랜원 전체 줄이 유저 검색에 안 흔들리게(2026-10-21, 요청: "유저 필터가 들어가도 클랜원 전체 데이터는
          그거에 무관해야"). 검색은 아래 줄만 거른다(viewMembers) · 그래서 칩을 바꿔도 다시 안 불러온다. */
       /* ★ 가입한 뒤의 기간만(2026-11-16 · 아래 viewMembers 옛 거르기를 여기로 — 같은 날 "클랜 전체 줄도 조회되는 사람 수로 계산") — 조회 기간의 끝이 가입일보다
          앞인 사람은 서버에 안 보낸다 → 목록 · 명수 · 클랜 전체(평균) 줄 · 편성 집계가 다 그 사람들로만. 전체 기간(끝이 없음)은 다. */
@@ -306,10 +291,10 @@ export default function ClanStatsScreen() {
       period,
       /* [오늘]이면 그 '오늘'의 시작도 열쇠에 — 정오를 넘으면 다시 불러온다(위 useTodayFrom ★). */
       day: period === PERIOD_TODAY ? todayFrom : "",
-      size,
+      kind,
       map: mapTab,
     }),
-    [members, period, todayFrom, size, mapTab],
+    [members, period, todayFrom, kind, mapTab],
   );
   const queryKeySignature = useMemo(() => JSON.stringify(queryKey), [queryKey]);
   const debouncedSignature = useDebouncedValue(queryKeySignature, 300);
@@ -324,10 +309,8 @@ export default function ClanStatsScreen() {
     /** 달별 평균 줄(응답 trendClan 에 trendGames 의 경기 수를 얹은 것 · 2026-10-25 평균 행 팝오버). */
     trendClan: Record<string, TrendEntry> | null;
     clan: MemberStatsEntry | null;
-    clanComps: ClanCompEntry[];
-    clanCompVs: ClanCompVsEntry[];
-    /** 편성(4:4·3:3·2:2 …)별 경기 수 — 이 합이 **실제 경기 수**다(clan.overall.plays 는 사람이 뛴 횟수라 몇 배 크다). */
-    clanFormats: ClanBreakdownEntry[];
+    /** 실제 경기 수(응답 clanGames · 2026-12-23) — clan.overall.plays 는 사람이 뛴 횟수라 몇 배 크다. */
+    clanGames: number;
   }
   const [view, setView] = useState<StatsView | null>(null);
   const [error, setError] = useState("");
@@ -341,7 +324,7 @@ export default function ClanStatsScreen() {
       memberIds,
     };
     const qRange = statRange(debouncedQuery.period, debouncedQuery.day);
-    if (memberIds.length === 0) { setView({ ...blank, stats: {}, clan: null, clanComps: [], clanCompVs: [], clanFormats: [], trend: null, trendClan: null }); return; }
+    if (memberIds.length === 0) { setView({ ...blank, stats: {}, clan: null, clanGames: 0, trend: null, trendClan: null }); return; }
     let cancelled = false;
     setError("");
     const byId = (res: GameResultStatsResponse) => {
@@ -352,17 +335,16 @@ export default function ClanStatsScreen() {
     api.getGameResultStats({
       memberIds,
       dateFrom: qRange.from, dateTo: qRange.to, race: "all",
-      matchType: debouncedQuery.size === "1" ? SOLO_TYPE : CLAN_TYPE,
-      teamSize: debouncedQuery.size === "team" ? undefined : Number(debouncedQuery.size),
+      ...kindQuery(debouncedQuery.kind),
       mapGroup: debouncedQuery.map === "all" ? undefined : debouncedQuery.map,
       /* 변화 그래프 재료를 **같은 요청에**(2026-10-24, 요청: "통계 요청 자체를 바꿔서 7달치를 한 응답에") — dateTo 가 든 달이 마지막 ·
          달 수는 한 달 조회 5(2026-10-28 · 옛 7) · 여러 달 조회면 그 기간(statTrendMonths · 요청: "여러달 기준이면 그 기간동안의 그래프") · 전체 기간은 **이번 달까지 최근 다섯 달**
          (요청: "전체 기간은 최근으로 보여주면 되지" — 서버는 dateTo 가 없으면 한국 시각 이번 달을 마지막으로 센다 · 화면도 currentMonthValue). */
       trendMonths: statTrendMonths(trendBase(debouncedQuery.period).period).length,
       /* 종족별 티어(2026-11-04, 요청: "종족별 티어로 변경 · 전체 티어는 이제 없음") — 표의 티어 칸은 종족마다(StatGrid RaceCells ★) · 달별 변화도. */
-      tierByRace: debouncedQuery.size === "team",   // 맵 탭에서도(2026-11-10 · 서버가 그 맵 판으로)
+      tierByRace: debouncedQuery.kind === "all",   // 맵 탭에서도(2026-11-10 · 서버가 그 맵 판으로)
       /* 1:1 은 그 기간에 번 랭크포인트(래더 표의 "이 달에 번 점수" · rankScore)를 싣는다(2026-11-18 ★ 래더 합침). */
-      ratingScope: debouncedQuery.size === "1" ? "period" : undefined,
+      ratingScope: debouncedQuery.kind === "1" ? "period" : undefined,
     }).then((res) => {
       if (cancelled) return;
       const trendBy: Record<string, Record<string, MemberStatsEntry>> = {};
@@ -374,14 +356,13 @@ export default function ClanStatsScreen() {
       const trendClan: Record<string, TrendEntry> = {};
       for (const [month, entry] of Object.entries(res.trendClan ?? {})) trendClan[month] = { ...entry, games: res.trendGames?.[month] ?? 0 };
       setView({
-        ...blank, stats: byId(res), clan: res.clan ?? null,
-        clanComps: res.clanComps ?? [], clanCompVs: res.clanCompVs ?? [], clanFormats: res.clanFormats ?? [],
+        ...blank, stats: byId(res), clan: res.clan ?? null, clanGames: res.clanGames ?? 0,
         trend: res.trend ? trendBy : null, trendClan: res.trendClan ? trendClan : null,
       });
     }).catch((e) => {
       if (cancelled) return;
       setError(e instanceof Error ? e.message : "통계를 불러오지 못했어요.");
-      setView({ ...blank, stats: {}, clan: null, clanComps: [], clanCompVs: [], clanFormats: [], trend: null, trendClan: null });
+      setView({ ...blank, stats: {}, clan: null, clanGames: 0, trend: null, trendClan: null });
     });
     return () => { cancelled = true; };
   }, [debouncedQuery, debouncedSignature, statsTick]);   // statsTick — 위아래 표를 낸 뒤 다시 받기(위 voteCtl ★)
@@ -405,15 +386,6 @@ export default function ClanStatsScreen() {
     const shown = new Set(matchedMembers.map((m) => m.id));
     return view.memberIds.filter((id) => shown.has(id)).map((id) => byId.get(id)).filter((m): m is Member => m !== undefined);
   }, [view, members, matchedMembers]);
-
-  /** 실제 경기 수 — 편성별 판수(4:4·3:3·2:2 …)의 합이다. 편성은 가짓수가 적어 서버의 상위 5 에 잘릴 일이 없다. */
-  /* 1:1 은 편성 셈에 안 든다(서버가 한 명 대 한 명은 편성에서 뺀다) — 내전이라 판마다 두 사람이 다 회원이니 사람 판수의 절반이 경기 수.
-     팀전은 n:m 편성만 더한다(개인전 묶음은 팀전 통계 밖이다). */
-  const clanGames = useMemo(() => {
-    if (!view) return 0;
-    if (size === "1") return Math.round((view.clan?.overall.plays ?? 0) / 2);
-    return view.clanFormats.filter((f) => f.label.includes(":")).reduce((n, f) => n + f.plays, 0);
-  }, [view, size]);
 
   /* ★ 경기 수준(2026-11-16, 요청: "조회한 기간의 경기수준(판 질) 넣기 · 경기수준: 기준보다 0.2% 높음 이런 식으로 · 높으면 초록 낮으면 빨강톤") —
      sg-api quality.py · TierEntry.levelPct(그 기간 판들의 초반 운영 ½ + EAPM ½ 이 2026년 7월보다 몇 % 좋은가 · 그 기간 모두 같다 · 같은 날 "B 로 · 기준은 7월이 100%"). 티어 조회에서 잰 판이 있을 때만. */
@@ -439,8 +411,8 @@ export default function ClanStatsScreen() {
     const dirSign = -1;
     type DataKey = StatSortKey | "cmd";
     const compareData = (key: DataKey, a: Card, b: Card): number => {
-      /* 팀전 티어 — **인분 내림차순**(2026-10-28, 요청: "티어로 정렬시 인분 내림차순") · 티어 없는 사람(스무 판 미만)은 뒤로 몰고 그 안에서도 인분 순 ·
-         인분도 없는 사람(1:1 조회 · 팀전 판 없음)은 맨 뒤. 인분은 **기준 인분**(티어의 잣대 · 같은 날 "개인 능력치 기반 현재 장의 실력") — 한 조회 안에서는
+      /* 티어 — **인분 내림차순**(2026-10-28, 요청: "티어로 정렬시 인분 내림차순") · 티어 없는 사람(스무 판 미만)은 뒤로 몰고 그 안에서도 인분 순 ·
+         인분도 없는 사람(1:1 조회 · 판 없음)은 맨 뒤. 인분은 **기준 인분**(티어의 잣대 · 같은 날 "개인 능력치 기반 현재 장의 실력") — 한 조회 안에서는
          판 수준이 모두 같아 그 판의 인분 순과 같다. */
       /* 종족 티어("테란:tier" …) — 그 종족 판으로 잰 인분 내림차순 · "tier" 는 종합 티어(종족 티어 인분을 판 수로 가중 평균 · StatTrend combinedTier · 2026-11-04). */
       if (key === "tier" || key.endsWith(":tier")) {
@@ -536,9 +508,9 @@ export default function ClanStatsScreen() {
             parts={() => {
               const grid = listRef.current?.querySelector<HTMLElement>(showRaces ? ".scr-sg" : ".scr-sg-sizer") ?? null;
               const when = dayOn ? (dayA === dayB ? dayA : `${dayA} ~ ${dayB}`) : `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
-              const kind = SIZE_TABS.find((t) => t.value === size)?.label ?? "";
+              const kindLabel = KIND_TABS.find((t) => t.value === kind)?.label ?? "";
               const map = MAP_TABS.find((t) => t.value === mapTab)?.label ?? "";
-              const head = `통계 · ${when} · ${kind} · 맵 ${map}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${clanGames.toLocaleString()}게임` : ""}`;
+              const head = `통계 · ${when} · 유형 ${kindLabel} · 맵 ${map}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${view.clanGames.toLocaleString()}게임` : ""}`;
               return [head, ...(grid ? [grid] : [])];
             }} />
           {teamBuilderBtn}
@@ -609,15 +581,15 @@ export default function ClanStatsScreen() {
       <div className="scr-stats-tab-line">
       <span className="scr-stats-tab-label" aria-hidden>유형</span>
       <div className="scr-line-tabs scr-stats-size-tabs" role="tablist" aria-label="유형">
-        {SIZE_TABS.map((t) => (
+        {KIND_TABS.map((t) => (
           <Fragment key={t.value}>
-            {/* 팀전과 1:1 사이 구분선(2026-10-26, 요청: "통계 게임 유형에서 팀전과 1:1 사이에 | 구분선 넣기") */}
+            {/* 전체와 1:1 사이 구분선(2026-10-26, 요청: "통계 게임 유형에서 팀전과 1:1 사이에 | 구분선 넣기") */}
             {t.value === "1" && <span className="scr-line-tab-sep" aria-hidden>|</span>}
             <button
               type="button" role="tab"
-              aria-selected={t.value === size}
-              className={cx("scr-line-tab-btn", t.value === size && "is-on")}
-              onClick={() => setSize(t.value)}
+              aria-selected={t.value === kind}
+              className={cx("scr-line-tab-btn", t.value === kind && "is-on")}
+              onClick={() => setKind(t.value)}
             >
               {t.label}
             </button>
@@ -626,12 +598,12 @@ export default function ClanStatsScreen() {
       </div>
       {/* 1:1 옆 아이콘 둘(★ 래더 합침) — 실제 실력 순위(리스트표) · 역대 퀸(왕관). 1:1 을 고른 때만 켜진다. */}
       <span className="scr-stats-solo-icons">
-        <button type="button" className="scr-stats-solo-ico" disabled={size !== "1"} onClick={() => setSoloModal("rating")}
-          title={size === "1" ? "실제 실력 순위 — 처음부터 쌓인 1:1 레이팅" : "1:1 을 고르면 켜져요"} aria-label="실제 실력 순위">
+        <button type="button" className="scr-stats-solo-ico" disabled={kind !== "1"} onClick={() => setSoloModal("rating")}
+          title={kind === "1" ? "실제 실력 순위 — 처음부터 쌓인 1:1 레이팅" : "1:1 을 고르면 켜져요"} aria-label="실제 실력 순위">
           <ListOrdered size={17} aria-hidden />
         </button>
-        <button type="button" className="scr-stats-solo-ico" disabled={size !== "1"} onClick={() => setSoloModal("queens")}
-          title={size === "1" ? "역대 퀸 — 달마다 1:1 랭크포인트 1위" : "1:1 을 고르면 켜져요"} aria-label="역대 퀸">
+        <button type="button" className="scr-stats-solo-ico" disabled={kind !== "1"} onClick={() => setSoloModal("queens")}
+          title={kind === "1" ? "역대 퀸 — 달마다 1:1 랭크포인트 1위" : "1:1 을 고르면 켜져요"} aria-label="역대 퀸">
           <Crown size={17} aria-hidden />
         </button>
       </span>
@@ -654,19 +626,11 @@ export default function ClanStatsScreen() {
       </div>
 
       {/* 검색창과 명수 자리 바꿈(2026-10-20, 요청: "통계의 명수와 검색창 위치 바꾸기") — 검색창이 맵 탭 바로 아래(옛 명수 자리) · 명수와 "전부 펼치기"는
-          정렬 줄 바로 위(옛 검색창 자리)로. 종족구성별 전적은 그대로 검색창 아래다. */}
+          정렬 줄 바로 위(옛 검색창 자리)로. 클랜원 전체는 아래 표(StatGrid)의 맨 윗줄이다. */}
       <div className="scr-stats-search">
         <ChipInput values={users} onChange={setUsers} options={userOpts} placeholder="유저 닉네임" />
       </div>
       </>)}
-      {/* 종족구성별 전적은 한 규모(4:4 · 3:3 · 2:2)를 골랐을 때만(2026-10-20, 요청: "팀전 전체에서 종족구성별 전적 숨기기") — 1:1 엔 구성이 없다.
-          클랜원 전체는 아래 표(StatGrid)의 맨 윗줄로 옮겼다(2026-10-20). */}
-      {view?.clan && size !== "1" && size !== "team" && (
-        <section className="scr-clan-dash" aria-label="클랜 전체">
-          <CompRecords rows={view.clanComps} vs={view.clanCompVs} format={`${size}:${size}`} />
-        </section>
-      )}
-
       {/* ★ 명수 줄은 자료가 오기 전에도 자리를 잡아 둔다(2026-11-17, 요청: "미리 자리 확보해놓구 필터랑 저부분 사이 갭 늘리기") — 늦게 끼어들며 아래 표를 밀지 않게
           줄(높이)은 늘 두고 글자만 자료가 오면 채운다. 옛: 자료가 온 뒤에야 줄을 그렸다. 위 틈은 global.css .scr-stats-count-row(폰 접힘 · 기간 줄 바로 아래). */}
       {/* ★ 명수 줄과 정렬 줄을 한 줄로(2026-11-18, 요청: "통계의 인원결과줄과 wpa란? 종족펼치기 버튼 이거를 한줄로 합치기") — 왼쪽 명수 · 게임 · 경기 수준,
@@ -676,7 +640,7 @@ export default function ClanStatsScreen() {
         {view?.clan && (<>
           {/* 머리는 **명수뿐**이다(2026-10, 요청: "클랜전체 N 명 → 그냥 N명으로") — 아래 카드 제목이 이미 클랜 전체라고 말한다. */}
           {/* 명수 옆 경기 수(2026-11-05, 요청: "명수 옆에 몇 게임인지 · 폰 피시 모두" — 표 평균 줄의 게임수는 참여 합이라 경기 수는 여기서). */}
-          <span className="scr-clan-dash-sub">{viewMembers.length}명 · {clanGames.toLocaleString()}게임</span>
+          <span className="scr-clan-dash-sub">{viewMembers.length}명 · {view.clanGames.toLocaleString()}게임</span>
           {levelPct !== null && (
             <span className={cx("scr-stats-level", levelPct >= 0.05 ? "is-up" : levelPct <= -0.05 ? "is-dn" : null)}
               title="그 기간 판들의 초반 운영(분당 채취 · 쥔 돈)과 EAPM을 반씩 섞어 2026년 7월(= 100%)과 견준 값 — 모두의 인분에 같은 비율로 곱해져요(20% 좋으면 ×1.2)">
@@ -712,9 +676,9 @@ export default function ClanStatsScreen() {
           <StatGrid
             clan={view?.clan ? { stats: view.clan.overall, byRace: view.clan.byRace, main: view.clan.main } : null}
             rows={cards.map((c) => ({ member: c.member, stats: c.stats, byRace: c.entry?.byRace, mainRaces: c.entry?.mainRaces, mainRace: c.entry?.mainRace, tierByRace: c.entry?.tierByRace, tier: c.entry?.tier, mainTier: c.entry?.mainTier, rankScore: c.entry?.rankScore ?? null }))}
-            noWpa   /* WPA 칸은 어느 조회에도 없다(2026-11-26, 요청: "wpa컬럼도 나오는 곳 없게") — 팀전 전체 월별의 WPA/티어 칸만(옛: 1:1 만 걷음 · 2026-11-17) */
-            rankPts={size === "1"}   /* WPA 자리에 랭크포인트 획득(★ 래더 합침 · 종합 묶음만) */
-            tier={showTier}   /* 팀전 티어 정식(2026-10-28, 요청: "이제 통계에 티어 정식으로 추가" — 옛 `?tier=1` 문을 걷었다) · 팀전 전체 · 맵 전체에서만(위 showTier ★) */
+            noWpa   /* WPA 칸은 어느 조회에도 없다(2026-11-26, 요청: "wpa컬럼도 나오는 곳 없게") — 유형 전체 월별의 WPA/티어 칸만(옛: 1:1 만 걷음 · 2026-11-17) */
+            rankPts={kind === "1"}   /* WPA 자리에 랭크포인트 획득(★ 래더 합침 · 종합 묶음만) */
+            tier={showTier}   /* 티어 정식(2026-10-28, 요청: "이제 통계에 티어 정식으로 추가" — 옛 `?tier=1` 문을 걷었다) · 유형 전체의 한 달 조회에서만(위 showTier ★) */
             mobile={isMobile}
             sortKeys={shownSort}
             onSortKeys={setSortKeys}

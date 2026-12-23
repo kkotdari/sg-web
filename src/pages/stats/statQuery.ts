@@ -1,23 +1,35 @@
 import { useEffect, useState } from "react";
 import { currentMonthValue, MONTH_PERIOD_RE, monthPeriodToRange } from "../../utils/date";
-import type { GameType } from "../../types";
+import type { GameType, StatsAllTypes } from "../../types";
 
 /* ★ 통계 조회 조건(2026-11-13 · ClanStatsScreen 에서 옮김) — 통계 화면과 관리자 WPA 상세보기(WpaDetailModal)가 같은 탭 · 기간 · '오늘' 경계를 쓴다. */
 
-export const CLAN_TYPE: GameType = "0102";
-export const SOLO_TYPE: GameType = "0101";
+/** ★ 통계 '전체' = 내전 팀전 + 1:1(2026-12-23, 요청: "통계 팀전에 일대일기록도 넣고 유형 구분 없애기 · 팀전 -> 전체로 변경" → "티어도 일대일 포함 내전 전체로").
+ *  통계 · 티어 · 팀 구성하기 · WPA 상세보기가 이 묶음으로 묻는다. 난투(셋 이상 개인전)는 편이 둘이 아니라 안 든다(sg-api game_types.STATS_ALL_TYPES ★). */
+export const ALL_TYPES: StatsAllTypes = "0101,0102";
+const TEAM_TYPE: GameType = "0102";
+const SOLO_TYPE: GameType = "0101";
 
-/* ★ 화면 전체 탭(2026-10-20, 요청: "종족구성별 전적의 4:4 · 3:3 · 2:2 를 전체 페이지에 영향을 주는 탭으로 맨 위로 · 그에 따라 모든 데이터가 달라지게 ·
-   맨 왼쪽 팀전 전체와 맨 오른쪽 1:1 추가") — 고른 규모의 판만 센다(서버 teamSize: 두 편 다 그 머릿수). 1:1 은 일대일 판(0101)의 한 명 대 한 명. */
+/* ★ 통계 화면의 유형 탭 = 전체 | 1:1(2026-12-23, 위 요청) — 모든 데이터가 고른 탭을 따른다.
+   옛(2026-10-20 ~ 12-23): 팀전 전체 · 4:4 · 3:3 · 2:2 | 1:1. 그때 주소(size=team · 4 · 3 · 2)로 들어오면 전체로 연다. */
+export const KIND_TABS = [
+  { value: "all", label: "전체" },
+  { value: "1", label: "1:1" },
+] as const;
+export type KindTab = (typeof KIND_TABS)[number]["value"];
+export const kindTabOf = (v: string): KindTab => (v === "1" ? "1" : "all");
+/* 관리자 WPA 상세보기(WpaDetailModal)의 탭 — 규모까지 나눠 본다(처음 것만 통계 화면과 같은 '전체'로 · 2026-12-23). */
 export const SIZE_TABS = [
-  { value: "team", label: "팀전 전체" },
+  { value: "all", label: "전체" },
   { value: "4", label: "4:4" },
   { value: "3", label: "3:3" },
   { value: "2", label: "2:2" },
   { value: "1", label: "1:1" },
 ] as const;
 export type SizeTab = (typeof SIZE_TABS)[number]["value"];
-export const sizeTabOf = (v: string): SizeTab => (SIZE_TABS.some((t) => t.value === v) ? v as SizeTab : "team");
+/** 탭 → 서버 조건 — 규모(teamSize)는 두 편 다 그 머릿수인 판만. 1:1 은 일대일 판(0101)의 한 명 대 한 명. */
+export const kindQuery = (v: SizeTab): { matchType: GameType | StatsAllTypes; teamSize?: number } =>
+  (v === "all" ? { matchType: ALL_TYPES } : { matchType: v === "1" ? SOLO_TYPE : TEAM_TYPE, teamSize: Number(v) });
 /* 맵 탭(2026-10-20, 요청: "팀전 필터 밑에 맵 필터" → "기본은 빨무 · 빨무 헌터 투혼 전체 순 · 대표맵 빨무 헌터 투혼은 이미 만들어져 있음 · 그 외는 없애기")
    — 서버 mapGroup: 그 대표맵(map_canon)에 묶인 맵의 판(sg-api repository MAP_GROUP_LIKES). 전체 = 맵을 안 가림. */
 /* 전체를 맨 앞으로(2026-10-28, 요청: "전체를 맨 앞으로" — 기본값도 전체 · 옛: 빨무 헌터 투혼 전체). */
@@ -28,7 +40,7 @@ export const MAP_TABS = [
   { value: "spirit", label: "투혼" },
 ] as const;
 export type MapTab = (typeof MAP_TABS)[number]["value"];
-export const MAP_DEFAULT: MapTab = "all";   // 기본 = 전체(2026-10-28, 요청: "응 전체로 변경" — 티어가 팀전 전체 · 맵 전체에서만 보여서 · 옛: 빨무)
+export const MAP_DEFAULT: MapTab = "all";   // 기본 = 전체(2026-10-28, 요청: "응 전체로 변경" — 티어가 유형 전체 · 맵 전체에서만 보여서 · 옛: 빨무)
 export const mapTabOf = (v: string): MapTab => (MAP_TABS.some((t) => t.value === v) ? v as MapTab : MAP_DEFAULT);
 export const PERIOD_ALL = "all";
 /* 기간은 달 단위뿐이다 — [어제] [오늘] 하루 고르기는 걷었다(2026-10-22, 요청: "아예 달 단위로 통일 · 오늘 어제 일자 조회 다 제거" — 마감한 달은

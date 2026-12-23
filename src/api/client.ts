@@ -3,7 +3,7 @@ import type { GameCurve,
   Member, GameResult, ItemComment, CommentTargetType, RankingShift, FeedEntry, FeedPage, NewGameResult, SignupPayload, MemberCreatePayload, MemberStatus, MemberRole,
   ScreenKey, AppVersion, AppVersionStatus, AppVersionInfo,
   MapCanon, MapCatalog,
-  GameResultSlot, GameResultPage, GameResultStatsResponse, MemberStatsEntry, GameOutcome, GameType, Race,
+  GameResultSlot, GameResultPage, GameResultStatsResponse, MemberStatsEntry, GameOutcome, GameType, StatsAllTypes, Race,
   ReplayNameClassificationEntry, ReplayNameKind, ReplayNameMappingEntry, ReplayNameMappingKind,
   League, LeagueListItem, LeagueCreatePayload, LeagueUpdatePayload,
   LeagueMatchSide, LeagueMatchSet, PlacementRound, PlacementRoundBrief, LeaguePoolKind, LeagueTeamCompositionEntry,
@@ -92,10 +92,11 @@ export interface GameResultStatsParams {
   memberIds?: string[];
   dateFrom?: string;
   dateTo?: string;
-  matchType?: GameType | "all";
+  /** 판의 종류 하나 · 통계 '전체'(팀전 + 1:1 · statQuery ALL_TYPES) · "all" 은 안 가림(난투까지). */
+  matchType?: GameType | StatsAllTypes | "all";
   race?: Race | "all" | "main";
   ratingScope?: "total" | "period";
-  /** 팀 규모 — 두 편 다 그 머릿수인 판만(통계 화면 탭 4:4 · 3:3 · 2:2 · 1:1 · 2026-10-20). */
+  /** 팀 규모 — 두 편 다 그 머릿수인 판만(statQuery kindQuery · 2026-10-20). */
   teamSize?: number;
   /** 맵 무리 — 그 대표맵(빨무 · 헌터 · 투혼)에 묶인 맵의 판만 · 2026-10-20. 없으면 모든 맵. */
   mapGroup?: "fastest" | "hunter" | "spirit";

@@ -972,7 +972,7 @@ export default function GameCurvesModal({ game, onClose, dock = false }: { game:
   const hasDmg = (players ?? []).some((p) => (p.dd?.length ?? 0) > 1);
   /* ★ 가치 자료(2026-11-09 · 덤퍼 ##VALM## · 재분석한 판)가 있으면 데미지 탭 = 교환 이익 · 가져간 서플라이 · 잃은 서플라이. 없으면(재분석 전) 옛 데미지 판. */
   const hasVal = (players ?? []).some((p) => (p.vk?.length ?? 0) > 1);
-  /* ★ WPA 탭(2026-11-13) — 서버가 팀전 내전에만 준다(sg-api game_curves wp). */
+  /* ★ WPA 탭(2026-11-13) — 서버가 내전 팀전 · 1:1(2026-12-23 부터) 에만 준다(sg-api game_curves wp). */
   const hasWp = (players ?? []).some((p) => (p.wp?.length ?? 0) > 1);
   /* 판 제목 옆 작은 탭 — 데미지 누적 · 분당(2026-10-22, 요청: "분당 누적도 작은 탭으로" · 옛 '분당' 스위치) · 자원 누적 · 순간(같은 날). */
   const miniTabs = (on: boolean, set: (v: boolean) => void, off: string, onLabel: string): ReactNode => (
@@ -1027,7 +1027,7 @@ export default function GameCurvesModal({ game, onClose, dock = false }: { game:
       {oneKind9 && tab === "bl" ? lanesEl : pair === null ? (
         <div className="scr-rc-empty scr-gc-nodmg">
           {tab === "rs" && <>{rsModeEl}<br /></>}
-          {tab === "wpa" ? "WPA 데이터가 없어요 — 내전 팀전 · 재분석한 판만 있어요" : <>{tab === "rs" ? "캔 자원" : "전투"} 데이터가 아직 없어요 — 재분석하면 생겨요</>}
+          {tab === "wpa" ? "WPA 데이터가 없어요 — 내전 팀전 · 1:1 가운데 재분석한 판만 있어요" : <>{tab === "rs" ? "캔 자원" : "전투"} 데이터가 아직 없어요 — 재분석하면 생겨요</>}
         </div>
       )
         : twoCol ? (

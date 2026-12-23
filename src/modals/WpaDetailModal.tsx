@@ -16,7 +16,7 @@ import { cx } from "../utils/format";
 import { WpaHelp } from "../pages/stats/StatGrid";
 import { combinedTier } from "../pages/stats/StatTrend";
 import {
-  CLAN_TYPE, dayRange, MAP_DEFAULT, MAP_TABS, PERIOD_ALL, PERIOD_TODAY, SIZE_TABS, SOLO_TYPE, statRange, todayDay, useTodayFrom, type MapTab, type SizeTab,
+  dayRange, kindQuery, MAP_DEFAULT, MAP_TABS, PERIOD_ALL, PERIOD_TODAY, SIZE_TABS, statRange, todayDay, useTodayFrom, type MapTab, type SizeTab,
 } from "../pages/stats/statQuery";
 import type { BaseRace, MemberStats, MemberStatsEntry, TierEntry } from "../types";
 
@@ -72,9 +72,9 @@ export default function WpaDetailModal({ onClose }: { onClose: () => void }) {
   const activeMembers = useMemo(() => members.filter((m) => m.status !== "withdrawn" && m.status !== "suspended" && m.status !== "pending"), [members]);
   const userOpts = useMemo<ChipOpt[]>(() => activeMembers.map((m) => ({ value: m.nickname, member: m })), [activeMembers]);
 
-  /* 조건 — 통계 화면과 같은 기본값(이번 달 · 팀전 전체 · 맵 전체) · 주소에는 안 남긴다(관리자 팝업). */
+  /* 조건 — 통계 화면과 같은 기본값(이번 달 · 유형 전체 · 맵 전체) · 주소에는 안 남긴다(관리자 팝업). */
   const [period, setPeriod] = useState(currentMonthValue());
-  const [size, setSize] = useState<SizeTab>("team");
+  const [size, setSize] = useState<SizeTab>("all");
   const [mapTab, setMapTab] = useState<MapTab>(MAP_DEFAULT);
   const [race, setRace] = useState<RaceTab>("all");
   const [users, setUsers] = useState<string[]>([]);
@@ -100,8 +100,7 @@ export default function WpaDetailModal({ onClose }: { onClose: () => void }) {
     const r = q.period === PERIOD_CUSTOM ? dayRange(q.from, q.to) : statRange(q.period, q.day);
     api.getGameResultStats({
       memberIds: q.ids, dateFrom: r.from, dateTo: r.to, race: "all",
-      matchType: q.size === "1" ? SOLO_TYPE : CLAN_TYPE,
-      teamSize: q.size === "team" ? undefined : Number(q.size),
+      ...kindQuery(q.size),
       mapGroup: q.map === "all" ? undefined : q.map,
       tierByRace: true,
     }).then((res) => {
