@@ -5489,7 +5489,6 @@ html.scr-light-theme .scr-league-tag { color: color-mix(in srgb, var(--lighting-
 /* 폰 티어 칸(2026-10-27, 요청: "모바일 유저칸 너비 줄이고") — 유저 칸 1.6fr → 1.2fr · 닉네임 최소 5em → 4em.
    티어 칸도 다른 칸과 같은 폭(2026-10-28, 요청: "모바일에서 티어칸도 다른 칸과 너비 같게" — 옛: 30px 고정). */
 .scr-sg.is-m.has-tier { grid-template-columns: minmax(min-content, 2fr) repeat(13, minmax(28px, 1fr)); }
-.scr-sg.is-m.has-tier .scr-sg-name { min-width: 4em; }
 .scr-sg.is-m .scr-sg-tier-c { padding-left: 2px; padding-right: 2px; }
 .scr-sg.is-m .scr-sg-tier { width: 20px; height: 20px; border-radius: 4px; font-size: 11px; }
 /* ★ 등급 없는 사람의 지금 인분(2026-11-13 · StatGrid TierCell) — 배지 없이 옅은 숫자(등급이 아직 아님을 배지와 가르게). */
@@ -5531,7 +5530,8 @@ html.scr-light-theme .scr-league-tag { color: color-mix(in srgb, var(--lighting-
 .scr-sg.is-m .scr-sg-who { justify-content: flex-start; gap: 4px; padding-left: 6px; padding-right: 2px; }
 .scr-sg.is-m .scr-sg-row:not(.scr-sg-head) > .scr-sg-c.scr-sg-who { padding: 12px 4px 12px 6px; }
 /* 유저 칸 글자(2026-10-20, 요청: "유저 칸 글자 키우고" → "크기 적절히" → "아바타·닉네임 너무 큼") 19 → 17 → 15 → 14 → 13px · 아바타 24 → 20(2026-10-22 · 유저 칸이 좁아져서). */
-.scr-sg.is-m .scr-sg-name { font-size: 13px; min-width: 4em; flex: 1 1 0; contain: inline-size; }   /* 4em = 한글 넷(2026-12-23 · 배지가 들어오며 옛 5em 에서 줄임) · 긴 이름이 칸을 넓히지 않게 제 폭은 0(contain) — 칸 최소 폭은 이 폭이 정한다 */
+.scr-sg.is-m .scr-sg-name { font-size: 13px; min-width: 0; flex: 0 1 auto; }   /* 제 글 폭만큼만(2026-12-23 · 배지가 이름 바로 옆에 붙게) — 길면 배지 앞에서 잘린다. 옛: 5em 부터 남는 폭을 다 썼다 */
+.scr-sg.is-m .scr-sg-who { contain: inline-size; }   /* 긴 이름이 칸을 넓히지 않게 — 칸 폭은 칸 틀(StatGrid colsOf)이 정한다 */
 .scr-sg.is-m .scr-sg-avatar .scr-avatar { width: 20px !important; height: 20px !important; }
 .scr-sg.is-m .scr-sg-row.is-clan > .scr-sg-who { min-height: 46px; }
 /* APM · 데미지 칸 — 숫자만(12px · tabular) · 데미지는 초록 딜 위 · 빨강 피해 아래. */
@@ -6090,16 +6090,16 @@ html.scr-light-theme .scr-bbs-new { color: #fff; }
 .scr-sg.is-m.is-race9 { --rspan: 5; grid-template-columns: minmax(92px, 1.3fr) repeat(var(--ncw, 5), minmax(46px, 1fr)); }   /* 2026-11-12 WPA 한 칸(7 · 8 → 5 · 6 · StatGrid per · 옛 2026-11-08 밤 교환 이득 · 교전 참여 · 생산) */
 .scr-sg.is-m.is-race9.has-tier { --rspan: 5; grid-template-columns: minmax(110px, 2fr) repeat(var(--ncw, 5), minmax(46px, 1fr)); }   /* 2026-11-15 WPA/티어 한 칸(옛 6) · 칸 틀은 StatGrid 가 인라인으로(첫 칸 넓게) */
 .scr-sg.is-race9 .scr-sg-head > .scr-sg-hgroup { text-align: center; justify-content: center; }
-/* ★ 대표 종족 배지(StatGrid MainBadge) — 유저 칸 오른쪽 끝(2026-12-23 · 옛: 따로 선 종족 칸). 크기 16 → 13 · 폰 15 → 12(같은 날, 요청: "배지 크기는 축소"). */
+/* ★ 대표 종족 배지(StatGrid MainBadge) — 유저 칸 안 **닉네임 바로 옆**(2026-12-23, 요청: "배지와 닉네임 더 가깝게" — 칸 틈 8 · 폰 4 를 4 · 3 으로 당긴다 · 되물림: 칸 오른쪽 끝 · 옛: 따로 선 종족 칸). 크기 16 → 13 · 폰 15 → 12(같은 날, 요청: "배지 크기는 축소"). */
 /* 배지 = 티어 배지(.scr-sg-tier)와 같은 둥근 네모 · 종족색 채움 · 흰 글자(같은 날, 요청: "티어처럼 둥근네모 · 글자색을 채움색으로 · 프로토스는 더 황토빛으로 진하게 · 글자는 흰색") */
 .scr-sg-rbadge {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: auto; width: 13px; height: 13px; border-radius: 50%;   /* 동그라미(같은 날 "종족배지는 동그라미로" · 옛 둥근 네모 4px) */
+  display: inline-flex; align-items: center; justify-content: center; flex: none; margin-left: -4px; width: 13px; height: 13px; border-radius: 50%;   /* 동그라미(같은 날 "종족배지는 동그라미로" · 옛 둥근 네모 4px) */
   font-size: 8.5px; font-weight: 800; line-height: 1; color: #fff;   /* 티어 배지(22px)보다 작게(같은 날, 지적: "종족배지가 너무 큼 · 티어 배지보다 작아야" · 옛 22px) */
 }
 .scr-sg-rbadge.is-t { background: #5a8fd2; }   /* 테란 — 푸른 은청(같은 날 "롤백 + 테란 좀더 푸르게" · 되물림: #8b98aa 은색 쪽 · #6f8fb4 은청 · 그 전 var(--terran)) */
 .scr-sg-rbadge.is-p { background: #e0b020; }   /* 프로토스 — 금색(같은 날 "황토라기보단 금색" · 옛 #d6a63a · 그 전 "플토는 너무 어둡" #b8862b) */
 .scr-sg-rbadge.is-z { background: var(--zerg); }   /* 저그 — 보라(같은 날 "저그는 다시 보라로" · 되물림: #c2338f 자홍 · #a83c7e 적보라) */
-.scr-sg.is-m .scr-sg-rbadge { width: 12px; height: 12px; font-size: 8px; }
+.scr-sg.is-m .scr-sg-rbadge { margin-left: -1px; width: 12px; height: 12px; font-size: 8px; }
 /* ★ 10판 미만 기록은 글자를 연하게(2026-11-23 · StatGrid DIM_UNDER) — 칸 바탕(강조 · 주종족 배경)은 그대로 두고 내용만. */
 /* 접힌 표(종합만 · StatGrid foldStyle ★) — 칸 틀은 펼친 표 그대로 두고 종합 오른변(--sgclip)에서 잘라 감춘다(종합 칸 너비가 펼침 · 접힘에 안 흔들린다). */
 .scr-sg.is-race9.is-fold { clip-path: inset(0 calc(100% - var(--sgclip, 100%)) 0 0 round 0 var(--radius-sm) var(--radius-sm) 0); }
