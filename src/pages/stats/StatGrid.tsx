@@ -92,7 +92,7 @@ const RP_TIP = "랭크포인트 획득 — 이 기간 1:1 에서 번 점수예�
 /* ★ 인분 풀이(2026-11-13, 요청: "WPA 마우스 오버 설명에 인분에 대한 설명 있어야 할 듯") — 티어 조회의 WPA 칸은 인분(배수)이라 %p 만 적으면 값과 안 맞았다. */
 const WPA_TIP = "WPA — 우리 편이 이길 확률을 얼마나 올렸는지예요.\n숫자는 인분이에요. 1.00이면 평균만큼, 1.20이면 평균보다 20% 더 한 거예요.\n티어가 없는 조회에선 판당 점수로 보여요(1점 = 이길 확률 1%).";
 /** 주종족 묶음 머리 말풍선(2026-11-23). */
-const MRACE_TIP = "대표 종족 — 유형 전체 월별은 인분이 나온(티어가 붙은) 종족 가운데 인분이 가장 높은 종족 · 그 밖의 조회는 가장 많이 한 종족이에요.";
+const MRACE_TIP = "대표 종족 — 인분이 나온(티어가 붙은) 종족 가운데 인분이 가장 높은 종족이에요.\n'일대일만'을 켜면 가장 많이 한 종족이에요.";
 /** ★ 10판 미만 기록은 글자를 연하게(2026-11-23, 요청: "통계에서 10판 미만 기록엔 모두 글자 연하게 처리") — 묶음마다 그 묶음의 판 수로 가른다. */
 
 /* ★ 값 칸의 변화 그래프 손잡이(2026-10-24, 요청: "통계 컬럼 피시는 호버 폰은 클릭시 → 5개월간의 변화 그래프로" · StatTrend.tsx) — 표가 문맥으로 내려 주고
@@ -100,8 +100,6 @@ const MRACE_TIP = "대표 종족 — 유형 전체 월별은 인분이 나온(�
    없으면(아직 안 옴 · 평균 줄) 손잡이가 없는 보통 칸이다. */
 interface TrendCtxValue {
   mobile: boolean;
-  /** 그래프 없는 팝업(StatTrendData.noChart · '오늘' 조회) — 근거값 · 셈 표가 없는 칸은 아예 안 연다. */
-  noChart: boolean;
   activeKey: string | null;
   enter: (member: Member, metric: StatMetric, el: HTMLElement, facts?: TrendFact[], calc?: TierCalcRow[] | null) => void;
   tap: (member: Member, metric: StatMetric, el: HTMLElement, facts?: TrendFact[], calc?: TierCalcRow[] | null) => void;
@@ -112,9 +110,7 @@ const trendKey = (m: Member, k: StatMetric) => `${m.id}|${k.key}`;
 
 function TCell({ member, metric, facts, calc, className, children }: { member?: Member; metric: StatMetric; facts?: TrendFact[]; calc?: TierCalcRow[] | null; className?: string; children: ReactNode }) {
   const ctx = useContext(TrendCtx);
-  /* '오늘' 조회(그래프 없음 · 2026-11-13)는 보여 줄 근거값 · 셈 표가 있는 칸만 연다 — 게임수 · 승률 · APM 칸은 그래프뿐이라 보통 칸. */
-  const empty = !!ctx?.noChart && !(facts && facts.length > 0) && !(calc && calc.length > 0);
-  if (!ctx || !member || empty) return <span className={cx("scr-sg-c", className)}>{children}</span>;
+  if (!ctx || !member) return <span className={cx("scr-sg-c", className)}>{children}</span>;
   const hot = ctx.activeKey === trendKey(member, metric);
   return (
     <span
@@ -447,7 +443,6 @@ export default function StatGrid({ clan, rows, mobile, sortKeys, onSortKeys, mul
   const rectOf = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
   const ctx: TrendCtxValue | null = trend ? {
     mobile,
-    noChart: !!trend.noChart,
     activeKey: pop ? trendKey(pop.member, pop.metric) : null,
     enter: (member, metric, el, facts, calc) => { popCancel(); setPop((cur) => (cur && trendKey(cur.member, cur.metric) === trendKey(member, metric) ? cur : { member, metric, rect: rectOf(el), facts, calc })); },
     tap: (member, metric, el, facts, calc) => { setPop((cur) => (cur && trendKey(cur.member, cur.metric) === trendKey(member, metric) ? null : { member, metric, rect: rectOf(el), facts, calc })); },

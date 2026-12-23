@@ -40,6 +40,9 @@ export function monthLabel(month: string, now: Date = gameNow()): string {
   return `${shortYearPrefix(y, now)}${m}월`;
 }
 
+/** 해를 늘 붙인 달 이름 — "26년 6월"(통계의 달 드롭다운 · 2026-12-23, 요청: "월은 드롭다운으로 변경(26년 6월 형식)" — 여러 해가 한 목록에 선다). */
+export const yearMonthLabel = (month: string): string => `${month.slice(2, 4)}년 ${Number(month.slice(5, 7))}월`;
+
 /** 달 구간 이름 — "8월~10월" · 올해가 아니면 해를 붙인다("25년 8월~10월") · 해를 넘으면 두 끝에("24년 12월~1월"은 뒤가 올해일 때). */
 export function monthPeriodLabel(value: string, now: Date = gameNow()): string {
   const [a, b] = value.split("~");

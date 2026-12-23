@@ -98,8 +98,8 @@ export interface GameResultStatsParams {
   ratingScope?: "total" | "period";
   /** 팀 규모 — 두 편 다 그 머릿수인 판만(statQuery kindQuery · 2026-10-20). */
   teamSize?: number;
-  /** 맵 무리 — 그 대표맵(빨무 · 헌터 · 투혼)에 묶인 맵의 판만 · 2026-10-20. 없으면 모든 맵. */
-  mapGroup?: "fastest" | "hunter" | "spirit";
+  /** 맵 — 그 대표맵에 묶인 맵의 판만. 대표맵 번호(통계 화면의 맵 드롭다운 · 2026-12-23) 또는 옛 무리 이름 fastest · hunter · spirit(관리자 WPA 상세보기 · 2026-10-20). 없으면 모든 맵. */
+  mapGroup?: string;
   /** 달별 변화 — dateTo 가 든 달을 마지막으로 N 달의 사람 줄을 응답 trend 에 함께(2026-10-24 · 요청 한 번). */
   trendMonths?: number;
   /** 종족별 인분도(팀 구성하기 · 2026-10-31). */
@@ -442,6 +442,11 @@ export const api = {
       lite: params.lite || undefined,
     });
     return request<GameResultStatsResponse>(`/api/game-results/stats${qs}`);
+  },
+
+  /** 통계 필터가 고르게 할 값(2026-12-23) — 통계에 드는 판이 있는 달(새 달부터) · 모든 대표맵(통계에 드는 판이 많은 맵부터). */
+  async getStatsFilters(): Promise<{ months: string[]; maps: MapCanon[] }> {
+    return request<{ months: string[]; maps: MapCanon[] }>("/api/game-results/stats/filters");
   },
 
   /** 여러 달 래더 순위 한 번에(역대 퀸 · 순위 변동 · 2026-11-09) — 달("YYYY-MM") → 사람 줄(순위·전적만). */

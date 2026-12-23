@@ -171,7 +171,7 @@ export default function WpaDetailModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="scr-modal-body scr-wpad-body">
           {/* 조건 — 통계 화면과 같은 기간 셋(배타) · 인원 탭 · 맵 탭 · 유저 칩 + 종족 탭(위 ★). */}
-          <div className="scr-stats-period scr-wpad-period">
+          <div className="scr-wpad-period">
             <MonthCalendar
               value={MONTH_PERIOD_RE.test(period) ? period : currentMonthValue()} onChange={setPeriod}
               maxMonth={currentMonthValue()} idle={!MONTH_PERIOD_RE.test(period)} range className="scr-v2-toolbar-month"

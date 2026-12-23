@@ -9,23 +9,11 @@ import type { TierCalcRow, BaseRace, Member, MemberStatsEntry, TierEntry } from 
    2026-10-24 "통계 요청 자체를 바꿔서 7달치를 한 응답에" — 옛 '앞 달들을 뒤따라 받기'는 걷었다 · 없는 달은 점을 안 찍는다). 꼴은 래더 상세 그래프(.scr-rank-detail-*)와 같은 벌이고, 두 값이 한 칸에 사는
    데미지(딜 · 피해)·폰 전적(게임수 · 승률)은 선을 둘 그린다(각자 제 자로 눕히고 값은 점 위에 적는다). */
 
-/** 다섯 달(2026-10-28, 요청: "피시 모바일 모두 팝업 그래프 기간 5개월로" · 옛: 일곱 — 2026-10-24 "7개월로 통일하자" · 조회한 달이 맨 오른쪽). 한 달 조회 때의 달 수다. */
+/** 다섯 달(2026-10-28, 요청: "피시 모바일 모두 팝업 그래프 기간 5개월로" · 옛: 일곱 — 2026-10-24 "7개월로 통일하자" · 조회한 달이 맨 오른쪽). 서버 trendMonths 는 24까지 받는다. */
 export const TREND_MONTHS = 5;
-/** 서버 trendMonths 상한(ge=1 · le=24) — 여러 달 조회가 그보다 길면 마지막 24달만. */
-export const TREND_MAX = 24;
-/** 그래프의 달들 — 한 달(YYYY-MM) 조회면 그 달을 끝으로 다섯 달 · 여러 달(a~b) 조회면 **그 기간**(a..b · 2026-10-24, 요청: "여러달 기준이면 그 기간동안의 그래프를 보여주기") ·
- *  전체 기간은 부르는 쪽이 이번 달을 넣어 최근 다섯 달(요청: "전체 기간은 최근으로"). */
-export function statTrendMonths(period: string): string[] {
-  const [a, b] = period.split("~");
-  const last = b || a;
-  let n = TREND_MONTHS;
-  if (b) {
-    const [ya, ma] = a.split("-").map(Number); const [yb, mb] = b.split("-").map(Number);
-    n = Math.min(TREND_MAX, Math.max(1, (yb - ya) * 12 + (mb - ma) + 1));
-  }
-  const out: string[] = [];
-  for (let i = n - 1; i >= 0; i -= 1) out.push(shiftMonthValue(last, -i));
-  return out;
+/** 그래프의 달들 — 조회한 달(YYYY-MM)을 끝으로 다섯 달. (걷음 2026-12-23 · 통계 기간이 달 하나뿐이라) 여러 달 조회의 그 기간 · 전체 기간의 최근 다섯 달. */
+export function statTrendMonths(month: string): string[] {
+  return Array.from({ length: TREND_MONTHS }, (_, i) => shiftMonthValue(month, i + 1 - TREND_MONTHS));
 }
 
 /** 변화 그래프의 한 줄 — 평균 줄(2026-10-25)은 그 달의 **경기 수**(games · 화면 clanGames 규칙)를 함께 든다. */
@@ -33,7 +21,7 @@ export type TrendEntry = MemberStatsEntry & { games?: number };
 /** 평균 줄의 회원 id — 표가 평균 행에 쓰는 가짜 회원(StatGrid CLAN_LABEL)과 같은 빈 id. 그래프는 이 id 면 clanByMonth 에서 줄을 찾는다. */
 export const CLAN_MEMBER_ID = "";
 export interface StatTrendData {
-  /** 조회한 달(YYYY-MM · 여러 달이면 마지막 달) — 그래프 맨 오른쪽. */
+  /** 조회한 달(YYYY-MM) — 그래프 맨 오른쪽. */
   period: string;
   /** 그래프에 놓을 달들(왼 → 오른 · statTrendMonths). */
   months: string[];
@@ -43,8 +31,6 @@ export interface StatTrendData {
   clanByMonth?: Record<string, TrendEntry | undefined>;
   /** 앞 달들을 아직 받는 중. */
   loading: boolean;
-  /** ★ 그래프 없이(2026-11-13, 요청: "오늘로 조회시 팝업에 그래프 제거") — '오늘' 조회는 달별 그래프가 그 기간과 무관해 팝업에 근거값 · 셈 표만. */
-  noChart?: boolean;
 }
 
 export interface TrendSeries {
@@ -365,8 +351,8 @@ export function StatTrendPop({ anchor, data, mobile, onEnter, onLeave }: {
           </tbody>
         </table>
       )}
-      {!data.noChart && <StatTrendChart data={data} member={anchor.member} metric={anchor.metric} chartW={mobile ? w - 24 : CHART_VB_W} />}
-      {!data.noChart && anchor.metric.more?.map((mm) => (
+      <StatTrendChart data={data} member={anchor.member} metric={anchor.metric} chartW={mobile ? w - 24 : CHART_VB_W} />
+      {anchor.metric.more?.map((mm) => (
         <Fragment key={mm.key}>
           <div className="scr-sg-trend-head scr-sg-trend-more">
             <span>{mm.label}</span>

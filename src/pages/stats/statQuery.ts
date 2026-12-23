@@ -10,13 +10,9 @@ export const ALL_TYPES: StatsAllTypes = "0101,0102";
 const TEAM_TYPE: GameType = "0102";
 const SOLO_TYPE: GameType = "0101";
 
-/* ★ 통계 화면의 유형 탭 = 전체 | 1:1(2026-12-23, 위 요청) — 모든 데이터가 고른 탭을 따른다.
-   옛(2026-10-20 ~ 12-23): 팀전 전체 · 4:4 · 3:3 · 2:2 | 1:1. 그때 주소(size=team · 4 · 3 · 2)로 들어오면 전체로 연다. */
-export const KIND_TABS = [
-  { value: "all", label: "전체" },
-  { value: "1", label: "1:1" },
-] as const;
-export type KindTab = (typeof KIND_TABS)[number]["value"];
+/* ★ 통계 화면의 유형 — "all" 전체(내전 팀전 + 1:1) · "1" 1:1 만. 화면에는 '일대일만' 체크박스 하나다(2026-12-23, 요청: "유형은 전체|1:1 없애고 일대일만 체크박스 추가").
+   옛: 같은 날 앞서 탭 전체 | 1:1(KIND_TABS) · 2026-10-20 ~ 12-23 팀전 전체 · 4:4 · 3:3 · 2:2 | 1:1. 그때 주소(size=team · 4 · 3 · 2)로 들어오면 전체로 연다. */
+export type KindTab = "all" | "1";
 export const kindTabOf = (v: string): KindTab => (v === "1" ? "1" : "all");
 /* 관리자 WPA 상세보기(WpaDetailModal)의 탭 — 규모까지 나눠 본다(처음 것만 통계 화면과 같은 '전체'로 · 2026-12-23). */
 export const SIZE_TABS = [
@@ -30,7 +26,8 @@ export type SizeTab = (typeof SIZE_TABS)[number]["value"];
 /** 탭 → 서버 조건 — 규모(teamSize)는 두 편 다 그 머릿수인 판만. 1:1 은 일대일 판(0101)의 한 명 대 한 명. */
 export const kindQuery = (v: SizeTab): { matchType: GameType | StatsAllTypes; teamSize?: number } =>
   (v === "all" ? { matchType: ALL_TYPES } : { matchType: v === "1" ? SOLO_TYPE : TEAM_TYPE, teamSize: Number(v) });
-/* 맵 탭(2026-10-20, 요청: "팀전 필터 밑에 맵 필터" → "기본은 빨무 · 빨무 헌터 투혼 전체 순 · 대표맵 빨무 헌터 투혼은 이미 만들어져 있음 · 그 외는 없애기")
+/* 관리자 WPA 상세보기의 맵 탭 — 통계 화면은 2026-12-23부터 모든 대표맵 드롭다운이라(ClanStatsScreen mapOpts · 서버 stats/filters) 안 쓴다.
+   (2026-10-20, 요청: "팀전 필터 밑에 맵 필터" → "기본은 빨무 · 빨무 헌터 투혼 전체 순 · 대표맵 빨무 헌터 투혼은 이미 만들어져 있음 · 그 외는 없애기")
    — 서버 mapGroup: 그 대표맵(map_canon)에 묶인 맵의 판(sg-api repository MAP_GROUP_LIKES). 전체 = 맵을 안 가림. */
 /* 전체를 맨 앞으로(2026-10-28, 요청: "전체를 맨 앞으로" — 기본값도 전체 · 옛: 빨무 헌터 투혼 전체). */
 export const MAP_TABS = [
@@ -41,7 +38,6 @@ export const MAP_TABS = [
 ] as const;
 export type MapTab = (typeof MAP_TABS)[number]["value"];
 export const MAP_DEFAULT: MapTab = "all";   // 기본 = 전체(2026-10-28, 요청: "응 전체로 변경" — 티어가 유형 전체 · 맵 전체에서만 보여서 · 옛: 빨무)
-export const mapTabOf = (v: string): MapTab => (MAP_TABS.some((t) => t.value === v) ? v as MapTab : MAP_DEFAULT);
 export const PERIOD_ALL = "all";
 /* 기간은 달 단위뿐이다 — [어제] [오늘] 하루 고르기는 걷었다(2026-10-22, 요청: "아예 달 단위로 통일 · 오늘 어제 일자 조회 다 제거" — 마감한 달은
    달별 합계만 남는다). 옛 주소의 period=yesterday 는 달 범위로 못 읽어 이번 달로 떨어진다(아래 qRange).
@@ -89,10 +85,9 @@ export function useTodayFrom(on: boolean): string {
   return from;
 }
 
-/* ★ 날짜 지정(2026-11-13, 요청: "통계화면에도 필터에 날짜 지정 추가" → "기본값은 당월이고 날짜 지정의 기본값이 오늘" · "오늘 보기 버튼은 제거") —
-   기간 글자 "YYYY-MM-DD~YYYY-MM-DD"(앞 ≤ 뒤 · 끝 날 포함). 하루는 '오늘'과 같이 정오 ~ 다음 날 정오(TODAY_CUT_H) — 날짜 지정의 기본이 오늘이라
-   같은 날을 골랐을 때 [오늘]과 같은 판이 들게. 서버는 시각이 든 경계를 판의 실제 시작 시각으로 자른다(시작 시각이 없는 판은 없다 · 2026-11-13 운영 DB 558판 모두). */
-export const DAY_PERIOD_RE = /^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/;
+/* 날짜 지정(관리자 WPA 상세보기 · 2026-11-13) — 고른 날(끝 날 포함). 하루는 '오늘'과 같이 정오 ~ 다음 날 정오(TODAY_CUT_H)라 같은 날을 골랐을 때 [오늘]과 같은 판이 든다.
+   서버는 시각이 든 경계를 판의 실제 시작 시각으로 자른다(시작 시각이 없는 판은 없다 · 2026-11-13 운영 DB 558판 모두).
+   통계 화면의 날짜 지정(기간 글자 "YYYY-MM-DD~YYYY-MM-DD")은 걷었다(2026-12-23, 요청: "기간은 지정 기능 제거"). */
 /** 지금의 '오늘'(정오 경계) 날짜 "YYYY-MM-DD" — 정오 전이면 어제. */
 export const todayDay = (): string => todayRange().from.slice(0, 10);
 /** 고른 날 [a, b](끝 날 포함) → [a 정오, b 다음 날 정오). */
@@ -100,31 +95,20 @@ export function dayRange(a: string, b: string): { from: string; to: string } {
   const hm = `${String(TODAY_CUT_H).padStart(2, "0")}:00`;
   return { from: `${a}T${hm}`, to: todayRangeFrom(`${b}T${hm}`).to };
 }
-/** 고른 날 글자 — "11.13" · "11.1~11.13"(올해가 아니면 앞에 "25."). */
-export function dayPeriodLabel(a: string, b: string): string {
-  const year = todayDay().slice(0, 4);
-  const one = (d: string): string => {
-    const [y, m, dd] = d.split("-");
-    return `${y === year ? "" : `${y.slice(2)}.`}${Number(m)}.${Number(dd)}`;
-  };
-  return a === b ? one(a) : `${one(a)}~${one(b)}`;
+
+/* ★ 통계 화면의 기간은 **달 하나**("YYYY-MM")뿐이다(2026-12-23, 요청: "기간은 지정 기능 제거 · 월은 드롭다운으로"). 서버는 꼭 한 달 조회(시각 없는 1일 ~ 끝날)면 앞 달 기록을 섞어
+   그 사람의 지금 실력을 낸다(티어 · WPA 둘 다 · sg-api tier ★ 지난 달 섞기 · service._whole_month ★).
+   옛(2026-11-14 ~ 12-23): 두 줄 · 라디오 — 월별 / 지정('오늘' · 날~날 · 전체). 관리자 WPA 상세보기(WpaDetailModal)는 제 기간 단추를 그대로 쓴다. */
+/** 주소의 period → 조회할 달. 옛 주소도 연다 — 여러 달("a~b")은 끝 달 · 날짜 지정(날~날)은 끝 날의 달 · 그 밖(오늘 · 전체 · 모르는 글자 · 아직 안 온 달)은 이번 달. */
+export function monthOfPeriod(period: string): string {
+  const m = (period.split("~").pop() ?? "").slice(0, 7);
+  const now = currentMonthValue();
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m <= now ? m : now;
 }
 
-/* ★ 기간 두 갈래(2026-11-14, 요청: "기간 필터를 두줄로 나누고 각 앞에 라디오 버튼 · 전체기간은 삭제 · 월 선택 → 기간이 아닌 월 한 개만 · 날짜 지정 → 순수하게 그 기간 걸로") —
-   통계 화면의 기간은 **달 하나**("YYYY-MM") 아니면 **날짜 지정**('오늘' · 날~날)이다. 서버는 꼭 한 달 조회(시각 없는 1일 ~ 끝날)면 앞 달 기록을 섞어 그 사람의 지금 실력을 내고
-   (티어 · WPA 둘 다 · sg-api tier ★ 지난 달 섞기 · 섞은 WPA), 시각이 든 경계(날짜 지정 — 정오 ~ 정오)면 그 기간 판만 쓴다(sg-api service._whole_month ★).
-   옛 주소의 전체 기간("all")은 이번 달로 · 여러 달("a~b" · 2026-10-22 연속 달 고르기)은 끝 달로 읽는다. 관리자 WPA 상세보기(WpaDetailModal)는 제 기간 단추를 그대로 쓴다. */
-/** 기간 글자 → 달 하나("YYYY-MM") — 기간 지정('오늘' · 날~날 · 전체)이면 null.
- *  ★ 전체("all")는 기간 지정 줄의 프리셋으로 되살렸다(2026-11-16, 요청: "오늘 어제 일주일 전체 네 개로") — 옛(11-14 ~ 11-16): 이번 달로 읽었다. */
-export function monthOfPeriod(period: string): string | null {
-  if (period === PERIOD_TODAY || period === PERIOD_ALL || DAY_PERIOD_RE.test(period)) return null;
-  return MONTH_PERIOD_RE.test(period) ? period.split("~").pop() as string : currentMonthValue();
-}
-
-/** 기간 글자(달 · 달~달 · 전체 · 오늘 · 날~날) → 서버 dateFrom/dateTo — day = 열쇠에 든 '오늘' 시작(useTodayFrom). 그 밖의 글자는 이번 달. */
+/** 기간 글자(달 · 달~달 · 전체 · 오늘) → 서버 dateFrom/dateTo — day = 열쇠에 든 '오늘' 시작(useTodayFrom). 그 밖의 글자는 이번 달. */
 export function statRange(period: string, day?: string): { from: string; to: string } {
   if (period === PERIOD_ALL) return { from: "", to: "" };
   if (period === PERIOD_TODAY) return todayRangeFrom(day || todayRange().from);
-  if (DAY_PERIOD_RE.test(period)) { const [a, b] = period.split("~"); return dayRange(a, b); }
   return monthPeriodToRange(MONTH_PERIOD_RE.test(period) ? period : currentMonthValue());
 }

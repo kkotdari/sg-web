@@ -1,22 +1,18 @@
-import { Fragment, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, Crown, ListOrdered, Users, Wrench } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Crown, ListOrdered, Users, Wrench } from "lucide-react";
 import TeamBuilderModal from "../../modals/TeamBuilderModal";
 import RatingBoardModal from "./RatingBoardModal";
 import QueenHistoryModal from "./QueenHistoryModal";
 import { LoadingMark } from "../../components/common/Feedback";
-import InfoTip from "../../components/common/InfoTip";
 import ChipInput, { type ChipOpt } from "../../components/common/ChipInput";
 import { useUrlState } from "../../hooks/useUrlState";
-import MonthCalendar from "../../components/common/MonthCalendar";
-import DayRangePicker from "../../components/common/DayRangePicker";
-import { currentMonthValue, fmt, MONTH_PERIOD_RE, monthPeriodLabel, serverMs, shiftMonthValue } from "../../utils/date";
-import {
-  DAY_PERIOD_RE, KIND_TABS, kindQuery, kindTabOf, MAP_DEFAULT, MAP_TABS, mapTabOf, monthOfPeriod, PERIOD_ALL, PERIOD_TODAY, statRange, todayDay, useTodayFrom,
-} from "../stats/statQuery";
+import Select, { type SelectOption } from "../../components/common/Select";
+import { currentMonthValue, fmt, monthInputToRange, serverMs, yearMonthLabel } from "../../utils/date";
+import { kindQuery, kindTabOf, monthOfPeriod } from "../stats/statQuery";
 import SnapButton from "../../components/common/SnapButton";
 import StatGrid, { WpaHelp, type StatSortKey, type StatVoteCtl } from "../stats/StatGrid";
-import { calcRowOf, combinedTier, statTrendMonths, wpaOf, type StatTrendData, type TrendEntry } from "../stats/StatTrend";
+import { calcRowOf, combinedTier, statTrendMonths, TREND_MONTHS, wpaOf, type StatTrendData, type TrendEntry } from "../stats/StatTrend";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useAppStore } from "../../store/appStore";
 import { api } from "../../api/client";
@@ -25,21 +21,12 @@ import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { cx } from "../../utils/format";
 import { showToast } from "../../components/common/Toast";
 import StatsPoll from "../../components/stats/StatsPoll";
-import type { BaseRace, GameResultStatsResponse, Member, MemberStats, MemberStatsEntry } from "../../types";
+import type { BaseRace, GameResultStatsResponse, MapCanon, Member, MemberStats, MemberStatsEntry } from "../../types";
 
 /* (걷음 2026-11-17, 요청: 정렬 줄 왼쪽 "정렬 · 여러 기준 · 종합 WPA/티어" 제거) 정렬 자 이름(sortLabel · 정렬 줄 "정렬: 전체 승률 › APM") — 고른 자는 표 머리 화살표가 보인다. */
 
-/** 변화 그래프의 기준 — last: 마지막 달(한 달이면 그 달 · 여러 달 a~b 면 b · 날짜 지정이면 그 날들이 걸친 달 · 그 밖은 이번 달 — 서버도 dateTo 가 든 달을 마지막으로 센다) ·
- *  period: 달 셈에 넣을 기간 글자. */
-const trendBase = (period: string): { last: string; period: string } => {
-  if (DAY_PERIOD_RE.test(period)) {
-    const [a, b] = period.split("~").map((d) => d.slice(0, 7));
-    return { last: b, period: a === b ? b : `${a}~${b}` };
-  }
-  if (!MONTH_PERIOD_RE.test(period)) { const m = currentMonthValue(); return { last: m, period: m }; }
-  const [a, b] = period.split("~");
-  return { last: b || a, period };
-};
+/** 맵 드롭다운의 기본(맵을 안 가림) — 라벨 없이 서는 단추라 "전체"가 아니라 "전체 맵"으로 적는다(2026-12-23). */
+const MAP_ALL: SelectOption = { value: "all", label: "전체 맵" };
 
 const EMPTY_STATS: MemberStats = {
   plays: 0, wins: 0, losses: 0, draws: 0, winRate: 0, bests: 0,
@@ -185,27 +172,37 @@ export default function ClanStatsScreen() {
     return members.filter((m) => m.status !== "suspended" && m.status !== "pending" && (terms.length === 0 || terms.some((t) => memberMatchesTerm(m, t))));
   }, [members, users]);
 
-  /* 기간 기본값 = 이번 달(2026-10-28, 요청: "조회 최근달로 변경" · 같은 날 "최근 3개월로" → "최근 2개월로"를 거쳐 돌아옴). */
-  /* ★ 기간 두 갈래(2026-11-14 · statQuery monthOfPeriod ★) — 주소의 period 는 달 하나("YYYY-MM") 아니면 날짜 지정('오늘' · 날~날). 옛 주소(전체 기간 · 여러 달)는
-     달 하나로 읽어(periodRaw → period) 조회 · 열쇠 · 그래프가 다 그 달을 본다. */
+  /* ★ 필터 셋 — 달 하나 · 맵 · 일대일만(2026-12-23 개편 · 아래 .scr-stats-filter ★). 셋 다 주소에 산다(period · size · map — 옛 열쇠 이름 그대로라 ?size=1 링크가 살아 있다).
+     달의 기본은 이번 달(2026-10-28, 요청: "조회 최근달로 변경") · 옛 주소(날짜 지정 · 오늘 · 전체 · 여러 달)는 달 하나로 읽는다(statQuery monthOfPeriod ★). */
   const [periodRaw, setPeriod] = useUrlState("period", currentMonthValue());
-  const monthSel = monthOfPeriod(periodRaw);
-  const period = monthSel ?? periodRaw;
-  /* 유형 = 전체 | 1:1(2026-12-23 · statQuery KIND_TABS ★) — 주소 열쇠는 옛 이름 size 그대로(?size=1 링크가 살아 있게 · 옛 규모 값은 전체로 읽는다). */
+  const month = monthOfPeriod(periodRaw);
   const [kindRaw, setKind] = useUrlState("size", "all");
   const kind = kindTabOf(kindRaw);
-  const [mapRaw, setMap] = useUrlState("map", MAP_DEFAULT);
-  const mapTab = mapTabOf(mapRaw);
+  const [mapRaw, setMap] = useUrlState("map", MAP_ALL.value);
+  /* 고를 달 · 대표맵 목록(서버 stats/filters) — 들어올 때 한 번. 못 받아도 이번 달 · 전체 맵은 그대로 볼 수 있다. */
+  const [picks, setPicks] = useState<{ months: string[]; maps: MapCanon[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.getStatsFilters().then((p) => { if (live) setPicks(p); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  /* 달 — 통계에 드는 판이 있는 달 + 이번 달(판이 아직 없어도 기본값) + 지금 보는 달(옛 주소) · 새 달부터. */
+  const monthOpts = useMemo<SelectOption[]>(
+    () => [...new Set([currentMonthValue(), month, ...(picks?.months ?? [])])].sort().reverse().map((m) => ({ value: m, label: yearMonthLabel(m) })),
+    [picks, month],
+  );
+  /* 맵 — 모든 대표맵(많이 한 맵부터 · 값은 대표맵 번호). 주소의 옛 값(fastest · hunter · spirit)과 지워진 대표맵은 전체로 본다. */
+  const mapOpts = useMemo<SelectOption[]>(() => [MAP_ALL, ...(picks?.maps ?? []).map((m) => ({ value: String(m.id), label: m.name }))], [picks]);
+  const map = /^\d+$/.test(mapRaw) && (!picks || mapOpts.some((o) => o.value === mapRaw)) ? mapRaw : MAP_ALL.value;
   /* ★ 티어는 **유형 전체**일 때만(2026-10-28, 요청: "티어는 맵 전체일 때만 표시 · 팀전 전체 맵 전체일 때만") — 티어는 내전 전체(팀전 + 1:1 · 2026-12-23,
      요청: "티어도 일대일 포함 내전 전체로") 판으로 매기므로 그 조회에서만 칸의 게임수 · 승률과 같은 판을 본다. */
-  /* (2026-11-10, 요청: "통계에 맵 필터 있잖아 · 그거별로 조회 시 티어 나오게") — 맵 탭에서도 보인다: 서버가 그 맵 판으로 티어를 낸다(tier_rows map_group). */
-  /* ★ 티어 · 인분은 **한 달 조회에서만**(2026-11-23 저녁, 요청: "통계 기간 지정에서는 인분 티어 제거 · 티어는 월별에서만 나오면 돼") — 날짜 지정 · 전체 기간 · 오늘은
-     티어 칸 대신 티어 없는 조회와 같은 칸(게임수 · 승률 · WPA …). 옛: 기간과 상관없이. */
-  const showTier = kind === "all" && monthSel !== null;
+  /* (2026-11-10, 요청: "통계에 맵 필터 있잖아 · 그거별로 조회 시 티어 나오게") — 맵을 골라도 보인다: 서버가 그 맵 판으로 티어를 낸다(tier_rows map_group).
+     (2026-11-23 저녁, 요청: "티어는 월별에서만 나오면 돼") — 기간이 이제 늘 한 달이라 따로 가르지 않는다(2026-12-23 · 날짜 지정 걷음). */
+  const showTier = kind === "all";
   /* ★ 티어 칸 위아래 표(StatGrid StatVoteCtl ★ · 2026-11-16, 요청: "사람별로 11월 전체 팀전 티어 조회 때만") — 한 달 · 유형 전체 · 맵 전체 · 로그인한 사람에게,
      서버가 그 달을 열어 둔 때만(sg-api tier_votes VOTE_MONTHS) 다이얼이 선다. 누르면 내 표를 바로 바꾸고(낙관) 서버에 낸 뒤 표를 다시 받는다(덤 · 티어 · 차례가 서버 셈으로). */
   const me = useAppStore((s) => s.user);
-  const voteMonth = TIER_VOTE_ON && monthSel !== null && kind === "all" && mapTab === "all" && me ? monthSel : null;
+  const voteMonth = TIER_VOTE_ON && kind === "all" && map === MAP_ALL.value && me ? month : null;
   const [voteMine, setVoteMine] = useState<{ month: string; mine: Record<string, number> } | null>(null);
   const [voteBusy, setVoteBusy] = useState<string | null>(null);
   const [statsTick, setStatsTick] = useState(0);
@@ -258,43 +255,19 @@ export default function ClanStatsScreen() {
       `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`,
     );
   }, []);
-  /* ★ 날짜 지정(2026-11-13 · statQuery DAY_PERIOD_RE ★) — 기본은 오늘([오늘] 단추는 걷었다 · 요청: "오늘 보기 버튼은 제거" → "날짜 지정의 기본값이 오늘").
-     오늘은 옛 PERIOD_TODAY 그대로라 정오를 넘으면 저절로 다음 날로 간다(useTodayFrom) · 날을 고르면 "YYYY-MM-DD~YYYY-MM-DD" · 오늘 하루를 다시 고르면 PERIOD_TODAY 로. */
-  const dayOn = monthSel === null;
-  /* ★ 두 줄 · 라디오(2026-11-14, 요청: "기간 필터를 두줄로 나누고 각 앞에 라디오 버튼 추가해서 선택") — 꺼진 줄도 제 값을 기억해 보여 준다: 달 줄은 마지막에 본 달(처음엔 이번 달) ·
-     날짜 줄은 마지막에 고른 날(처음엔 오늘). 라디오를 누르면 그 줄의 값으로 켜고, 꺼진 줄의 화살표 · 달력 · 날짜 칸을 만져도 그 값으로 켠다. */
-  const [monthKeep, setMonthKeep] = useState(() => monthSel ?? currentMonthValue());
-  const [daysKeep, setDaysKeep] = useState(() => (monthSel === null ? periodRaw : PERIOD_TODAY));
-  useEffect(() => {
-    if (monthSel !== null) setMonthKeep(monthSel);
-    else setDaysKeep(periodRaw);
-  }, [monthSel, periodRaw]);
-  const month = monthSel ?? monthKeep;
-  const dayPeriod = dayOn ? period : daysKeep;
-  const todayFrom = useTodayFrom(dayPeriod === PERIOD_TODAY);
-  const [dayA, dayB] = DAY_PERIOD_RE.test(dayPeriod) ? dayPeriod.split("~") : [todayFrom.slice(0, 10), todayFrom.slice(0, 10)];
-  const pickDays = (a: string, b: string): void => setPeriod(a === b && a === todayDay() ? PERIOD_TODAY : `${a}~${b}`);
-  /* ★ 폰은 거르기를 접은 채로 연다 — 되살림(2026-11-16, 요청: "팀 구성과 맵에 라벨 붙여주고 기본 숨김상태로 복구" · 처음 2026-11-13 "모바일에선 처음에 접은 상태로 노출
-     (최상단은 현재의 기간 필터 한줄만 보이기)" → 2026-11-14 "모바일도 필터 접기 모드 없애기"로 걷었던 것). 접히면 기간 두 줄만 · 유형 · 맵 탭 · 유저 칩은 달 줄 오른끝
-     [필터 ⌄]를 눌러 편다. 기억하지 않는다(늘 접힌 채 연다). 기본이 아닌 거르기(유형 · 맵 · 유저)가 걸려 있으면 [필터]에 점. PC 는 늘 편 채. */
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const folded = isMobile && !filtersOpen;
   const listRef = useRef<HTMLDivElement>(null);   // 그림 복사(SnapButton)가 표를 찾는 자리
-  const filterOn = mapTab !== MAP_DEFAULT || users.length > 0;   // 접힌 채 안 보이는 거르기만(유형은 늘 보인다 · 2026-11-30)
   const queryKey = useMemo(
     () => ({
       /* 서버엔 늘 클랜원 전부 — 클랜원 전체 줄이 유저 검색에 안 흔들리게(2026-10-21, 요청: "유저 필터가 들어가도 클랜원 전체 데이터는
          그거에 무관해야"). 검색은 아래 줄만 거른다(viewMembers) · 그래서 칩을 바꿔도 다시 안 불러온다. */
       /* ★ 가입한 뒤의 기간만(2026-11-16 · 아래 viewMembers 옛 거르기를 여기로 — 같은 날 "클랜 전체 줄도 조회되는 사람 수로 계산") — 조회 기간의 끝이 가입일보다
-         앞인 사람은 서버에 안 보낸다 → 목록 · 명수 · 클랜 전체(평균) 줄 · 편성 집계가 다 그 사람들로만. 전체 기간(끝이 없음)은 다. */
-      memberIds: statMembers(members, statRange(period, period === PERIOD_TODAY ? todayFrom : "")).map((m) => m.id).sort().join(","),
-      period,
-      /* [오늘]이면 그 '오늘'의 시작도 열쇠에 — 정오를 넘으면 다시 불러온다(위 useTodayFrom ★). */
-      day: period === PERIOD_TODAY ? todayFrom : "",
+         앞인 사람은 서버에 안 보낸다 → 목록 · 명수 · 클랜 전체(평균) 줄 · 편성 집계가 다 그 사람들로만. */
+      memberIds: statMembers(members, monthInputToRange(month)).map((m) => m.id).sort().join(","),
+      month,
       kind,
-      map: mapTab,
+      map,
     }),
-    [members, period, todayFrom, kind, mapTab],
+    [members, month, kind, map],
   );
   const queryKeySignature = useMemo(() => JSON.stringify(queryKey), [queryKey]);
   const debouncedSignature = useDebouncedValue(queryKeySignature, 300);
@@ -304,7 +277,7 @@ export default function ClanStatsScreen() {
     key: string;
     memberIds: string[];
     stats: Record<string, MemberStatsEntry>;
-    /** 달별 변화("YYYY-MM" → 회원 → 줄) — 응답 trend 를 회원별로 펼친 것 · 달로 조회할 때만. */
+    /** 달별 변화("YYYY-MM" → 회원 → 줄) — 응답 trend 를 회원별로 펼친 것. */
     trend: Record<string, Record<string, MemberStatsEntry>> | null;
     /** 달별 평균 줄(응답 trendClan 에 trendGames 의 경기 수를 얹은 것 · 2026-10-25 평균 행 팝오버). */
     trendClan: Record<string, TrendEntry> | null;
@@ -323,7 +296,7 @@ export default function ClanStatsScreen() {
       key: debouncedSignature,
       memberIds,
     };
-    const qRange = statRange(debouncedQuery.period, debouncedQuery.day);
+    const qRange = monthInputToRange(debouncedQuery.month);
     if (memberIds.length === 0) { setView({ ...blank, stats: {}, clan: null, clanGames: 0, trend: null, trendClan: null }); return; }
     let cancelled = false;
     setError("");
@@ -336,13 +309,12 @@ export default function ClanStatsScreen() {
       memberIds,
       dateFrom: qRange.from, dateTo: qRange.to, race: "all",
       ...kindQuery(debouncedQuery.kind),
-      mapGroup: debouncedQuery.map === "all" ? undefined : debouncedQuery.map,
+      mapGroup: debouncedQuery.map === MAP_ALL.value ? undefined : debouncedQuery.map,
       /* 변화 그래프 재료를 **같은 요청에**(2026-10-24, 요청: "통계 요청 자체를 바꿔서 7달치를 한 응답에") — dateTo 가 든 달이 마지막 ·
-         달 수는 한 달 조회 5(2026-10-28 · 옛 7) · 여러 달 조회면 그 기간(statTrendMonths · 요청: "여러달 기준이면 그 기간동안의 그래프") · 전체 기간은 **이번 달까지 최근 다섯 달**
-         (요청: "전체 기간은 최근으로 보여주면 되지" — 서버는 dateTo 가 없으면 한국 시각 이번 달을 마지막으로 센다 · 화면도 currentMonthValue). */
-      trendMonths: statTrendMonths(trendBase(debouncedQuery.period).period).length,
+         다섯 달(TREND_MONTHS · 2026-10-28 · 옛 7). */
+      trendMonths: TREND_MONTHS,
       /* 종족별 티어(2026-11-04, 요청: "종족별 티어로 변경 · 전체 티어는 이제 없음") — 표의 티어 칸은 종족마다(StatGrid RaceCells ★) · 달별 변화도. */
-      tierByRace: debouncedQuery.kind === "all",   // 맵 탭에서도(2026-11-10 · 서버가 그 맵 판으로)
+      tierByRace: debouncedQuery.kind === "all",   // 맵을 골라도(2026-11-10 · 서버가 그 맵 판으로)
       /* 1:1 은 그 기간에 번 랭크포인트(래더 표의 "이 달에 번 점수" · rankScore)를 싣는다(2026-11-18 ★ 래더 합침). */
       ratingScope: debouncedQuery.kind === "1" ? "period" : undefined,
     }).then((res) => {
@@ -368,16 +340,11 @@ export default function ClanStatsScreen() {
   }, [debouncedQuery, debouncedSignature, statsTick]);   // statsTick — 위아래 표를 낸 뒤 다시 받기(위 voteCtl ★)
 
   /* ★ 다섯 달 변화 자료(2026-10-28 다섯 · 2026-10-24, 요청: "통계 컬럼 피시는 호버 폰은 클릭시 → 5개월간의 변화 그래프로" → "7개월로 통일하자" → "통계 요청 자체를 바꿔서 7달치를 한 응답에") —
-     표 요청(trendMonths) 한 번에 응답 trend 로 같이 온다(옛 '앞 달들을 뒤따라 받기'는 걷었다). 여러 달(YYYY-MM~YYYY-MM)을 조회했으면 **마지막 달**이 기준(요청: "복수달 선택시
-     마지막달 기준으로") — 서버가 dateTo 가 든 달을 마지막으로 센다. 전체 기간 조회는 이번 달까지 최근 다섯 달. */
+     표 요청(trendMonths) 한 번에 응답 trend 로 같이 온다(옛 '앞 달들을 뒤따라 받기'는 걷었다). 조회한 달이 마지막이다. */
   const trend: StatTrendData | null = useMemo(() => {
-    if (!view || view.key !== debouncedSignature || !view.trend) return null;   // 전체 기간도 최근 다섯 달(위 trendMonths ★)
-    const { last, period } = trendBase(debouncedQuery.period);
-    /* ★ '오늘' 조회는 팝업에 그래프 없이(2026-11-13, 요청: "오늘로 조회시 팝업에 그래프 제거") — 달별 그래프가 오늘과 무관하다. 근거값 · 셈 표만.
-       날짜 지정(같은 날 · DAY_PERIOD_RE)도 — 달별 막대가 고른 날들과 안 맞는다. */
-    return { period: last, months: statTrendMonths(period), byMonth: view.trend, clanByMonth: view.trendClan ?? undefined, loading: false,
-      noChart: debouncedQuery.period === PERIOD_TODAY || DAY_PERIOD_RE.test(debouncedQuery.period) };
-  }, [view, debouncedSignature, debouncedQuery.period]);
+    if (!view || view.key !== debouncedSignature || !view.trend) return null;
+    return { period: debouncedQuery.month, months: statTrendMonths(debouncedQuery.month), byMonth: view.trend, clanByMonth: view.trendClan ?? undefined, loading: false };
+  }, [view, debouncedSignature, debouncedQuery.month]);
 
   /* 가입 · 탈퇴 거르기(2026-11-16 · 위 statMembers ★)는 서버에 보내는 사람(queryKey.memberIds)에서 한다 — view.memberIds 가 이미 그 사람들. */
   const viewMembers = useMemo(() => {
@@ -504,135 +471,51 @@ export default function ClanStatsScreen() {
           <h1 className="scr-title scr-v2-toolbar-title">통계</h1>
           {/* ★ 그림 복사 — 제목 줄 오른쪽 · 팀 구성하기 왼쪽(2026-12-02, 요청: "스샷 버튼을 타이틀 행 오른쪽으로 이동 팀구성하기 왼쪽" · 옛: 정렬 줄 WPA란? 옆).
               (2026-11-30, 요청: "통계(필터 조건과 그리드만 · 구성별 전적 제외)") — 조건 한 줄(기간 · 유형 · 맵 · 유저 · 명수) + 표(접혔으면 종합만 · 펼쳤으면 종족까지). */}
-          <SnapButton className="scr-stats-snap" fileName={`통계-${dayOn ? `${dayA}_${dayB}` : month}`}
+          <SnapButton className="scr-stats-snap" fileName={`통계-${month}`}
             parts={() => {
               const grid = listRef.current?.querySelector<HTMLElement>(showRaces ? ".scr-sg" : ".scr-sg-sizer") ?? null;
-              const when = dayOn ? (dayA === dayB ? dayA : `${dayA} ~ ${dayB}`) : `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
-              const kindLabel = KIND_TABS.find((t) => t.value === kind)?.label ?? "";
-              const map = MAP_TABS.find((t) => t.value === mapTab)?.label ?? "";
-              const head = `통계 · ${when} · 유형 ${kindLabel} · 맵 ${map}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${view.clanGames.toLocaleString()}게임` : ""}`;
+              const mapName = mapOpts.find((o) => o.value === map)?.label ?? "";
+              const head = `통계 · ${yearMonthLabel(month)}${kind === "1" ? " · 일대일만" : ""} · ${mapName}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${view.clanGames.toLocaleString()}게임` : ""}`;
               return [head, ...(grid ? [grid] : [])];
             }} />
+          {/* ★ 1:1 순위 창 둘 — 실제 실력 순위(리스트표) · 역대 퀸(왕관). 팀 구성하기 왼쪽(2026-12-23, 요청: "실력순위 역대퀸은 팀구성하기 왼쪽으로 이동" ·
+              옛: 유형 옆 — 2026-11-18 ★ 래더 합침). '일대일만'을 켠 동안은 달 · 맵과 무관하게 늘 열린다(요청: "일대일만 체크박스 → 선택시 실력순위 역대퀸 버튼 항상 활성화"). */}
+          <span className="scr-stats-solo-icons">
+            <button type="button" className="scr-stats-solo-ico" disabled={kind !== "1"} onClick={() => setSoloModal("rating")}
+              title={kind === "1" ? "실제 실력 순위 — 처음부터 쌓인 1:1 레이팅" : "'일대일만'을 켜면 열 수 있어요"} aria-label="실제 실력 순위">
+              <ListOrdered size={17} aria-hidden />
+            </button>
+            <button type="button" className="scr-stats-solo-ico" disabled={kind !== "1"} onClick={() => setSoloModal("queens")}
+              title={kind === "1" ? "역대 퀸 — 달마다 1:1 랭크포인트 1위" : "'일대일만'을 켜면 열 수 있어요"} aria-label="역대 퀸">
+              <Crown size={17} aria-hidden />
+            </button>
+          </span>
           {teamBuilderBtn}
         </div>
-        <div className="scr-v2-toolbar-title-row scr-stats-filter-row">
-          {/* ★ 기간 두 줄 · 라디오(2026-11-14, 요청: "기간 필터를 두줄로 나누고 각 앞에 라디오 버튼 추가해서 선택 · 1번째줄은 월 선택 — 달력이 월 오른쪽으로 · 달력만 버튼 월은 텍스트로 ·
-              좌우 화살표로 한달씩 점프 · 옆에 설명 · 2번째 줄은 날짜지정 라벨 옆에 인풋창 두개를 이미 보여주기 · 전체기간은 삭제 · 월 선택 → 기간이 아닌 월 한 개만")
-              — 달 줄은 그 달 + 앞 달 기록을 합친 실력(서버가 꼭 한 달 조회에만 섞는다 · statQuery monthOfPeriod ★) · 날짜 줄은 그 기간 판만.
-              옛(2026-10-26 ~ 11-13): 한 줄에 배타 단추 셋 — [월 선택 ▾(달 · 연속 달)] [전체기간] [날짜 지정 ▾(눌러 여는 창)] · 켜진 것만 채움 단추. */}
-          {/* ★ 조회 기간 라벨 · 두 줄 라벨 "월별" / "지정" · 두 줄 살짝 들임(2026-11-17, 요청: "기간 두개 위에 조회 기간 라벨 추가 · 첫째줄에 '월별' 라벨 · 두번째줄 기간 지정 → 지정 ·
-              기간 두줄 들여쓰기 살짝 해주기 위에 라벨과 구분되게") — 라벨은 줄 위 한 줄(.scr-stats-period-title) · 두 줄은 .scr-stats-period-row 왼 여백. */}
-          <div className="scr-stats-period" role="radiogroup" aria-label="조회 기간">
-            <span className="scr-stats-period-title" aria-hidden>조회 기간</span>
-            <div className={cx("scr-stats-period-row", !dayOn && "is-on")}>
-              <label className="scr-checkbox-field scr-stats-period-pick">
-                <input type="radio" name="scr-stats-period" checked={!dayOn} onChange={() => setPeriod(month)} />
-                <span>월별</span>
-              </label>
-              <div className="scr-stats-month">
-                <button type="button" className="scr-month-cal-nav" aria-label="이전 달" onClick={() => setPeriod(shiftMonthValue(month, -1))}>
-                  <ChevronLeft size={15} aria-hidden />
-                </button>
-                <span className="scr-stats-month-text">{monthPeriodLabel(month)}</span>
-                <button type="button" className="scr-month-cal-nav" aria-label="다음 달" disabled={month >= currentMonthValue()}
-                  onClick={() => setPeriod(shiftMonthValue(month, 1))}>
-                  <ChevronRight size={15} aria-hidden />
-                </button>
-                <MonthCalendar value={month} onChange={setPeriod} maxMonth={currentMonthValue()} iconOnly className="scr-v2-toolbar-month" />
-              </div>
-              {/* ★ 달 줄 설명은 ? 팝오버로(2026-11-17, 요청: "도움말 제거하고 대신 월별 옆에 ? 버튼으로 팝오버") — 옛: 줄 끝 작은 글(폰은 아랫줄로 내려 두 줄을 먹었다). */}
-              <InfoTip
-                label="월별" trigger={<CircleHelp size={15} aria-hidden />} triggerClassName="scr-infotip scr-stats-month-help" bubbleClassName="scr-sg-help"
-                text={(
-                  <span className="scr-sg-help-list">
-                    <span>그 달 + 지난 몇 달 기록을 합친 실제 실력을 보여줘요.</span>
-                    <span>앞의 넉 달 기록을 한 달 전 ½ · 두 달 전 ¼ … 무게로 같이 세요(판 수 · 승률은 그 달 것 그대로).</span>
-                  </span>
-                )}
-              />
-              {/* 폰: 첫 줄(달 줄) 오른끝에 [필터](위 folded ★) — 설명보다 앞에 둬야 설명이 아랫줄로 내려가도 첫 줄에 남는다. */}
-              {isMobile && (
-                <button type="button" className={cx("scr-sg-fold scr-stats-fold-btn", filtersOpen && "is-on")} aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen((v) => !v)} title={filtersOpen ? "거르기 접기 — 기간 · 유형만" : "거르기 펴기 — 맵 · 유저"}>
-                  필터{filterOn && !filtersOpen && <i className="scr-stats-fold-dot" aria-label="걸린 거르기 있음" />}
-                  <ChevronDown size={13} aria-hidden className="scr-stats-fold-chev" />
-                </button>
-              )}
-              {/* (걷음 2026-11-17 · 위 ? 팝오버로) 줄 끝 설명 "그 달 + 지난 몇 달 기록을 합친 실제 실력을 보여줘요"(2026-11-14). */}
-            </div>
-            <div className={cx("scr-stats-period-row", dayOn && "is-on")}>
-              <label className="scr-checkbox-field scr-stats-period-pick">
-                <input type="radio" name="scr-stats-period" checked={dayOn} onChange={() => setPeriod(dayPeriod)} />
-                <span>지정</span>
-              </label>
-              {/* ★ 라벨 "날짜 지정" → "기간 지정" · 줄 끝 설명("실제 그 기간만의 실력을 보여줘요")은 걷었다(2026-11-16, 요청: "날짜 지정-> 기간 지정으로 라벨바꾸고 도움말 제거"). */}
-              <DayRangePicker from={dayA} to={dayB} max={todayDay()} onChange={pickDays}
-                all={dayPeriod === PERIOD_ALL} onAll={() => setPeriod(PERIOD_ALL)} />
-            </div>
-          </div>
+        {/* ★ 필터 한 줄 — [달 ▾] [맵 ▾] [☐ 일대일만](2026-12-23, 요청: "조회기간 · 유형 · 맵 라벨 없애기 · 접고펴기 없애기 / 기간은 지정 기능 제거 · 월은 드롭다운으로(26년 6월 형식) /
+            유형은 일대일만 체크박스 / 맵도 드롭다운으로 모든 대표맵(기본은 전체) / 세 필터를 모두 한 줄에 · 폭 부족시 줄바꿈" → 같은 날 "월 이전 다음은 제거" →
+            "? 없애고 | 도 없애줘 · 순서는 기간 맵 일대일만 체크박스").
+            옛(~ 12-23): 라벨 "조회 기간" 아래 월별(‹ 달 › · 달력 · ? 설명) / 지정(날짜 범위) 두 줄 · 라디오 · 유형 탭 전체 | 1:1 · 맵 탭 빨무 · 헌터 · 투혼 · 폰은 [필터 ⌄]로 맵 · 유저를 접었다. */}
+        <div className="scr-stats-filter">
+          <Select size="sm" className="scr-stats-pick" value={month} options={monthOpts} onChange={setPeriod} roomyWidth={176} />
+          <Select size="sm" className="scr-stats-pick" value={map} options={mapOpts} onChange={setMap} placeholder="맵" roomyWidth={220} />
+          <label className="scr-checkbox-field">
+            <input type="checkbox" checked={kind === "1"} onChange={(e) => setKind(e.target.checked ? "1" : "all")} />
+            <span>일대일만</span>
+          </label>
         </div>
       </div>
       {teamBuilder && <TeamBuilderModal onClose={() => setTeamBuilder(false)} />}
       {soloModal === "rating" && <RatingBoardModal poolIds={soloPool} members={members} onClose={() => setSoloModal(null)} />}
       {soloModal === "queens" && <QueenHistoryModal poolIds={soloPool} members={members} firstMonth={firstMonth} onClose={() => setSoloModal(null)} />}
 
-      {/* ★ 폰 접힘에서도 유형 줄은 보인다(2026-11-30, 요청: "통계 폰에서 접힌 상태에서 맵만 숨기고 유형은 노출") — 접힘(folded)은 맵 · 유저 줄만 숨긴다. */}
-      {/* ★ 줄 앞 라벨 "유형" · "맵"(2026-11-16, 요청: "팀 구성과 맵에 라벨 붙여주고" → "유형으로 바꾸고" — "팀 구성"은 [팀 구성하기] · 종족구성과 헷갈려서) — 두 줄 탭의 첫 칸이 같은 x 에 서게 라벨 폭을 맞춘다(.scr-stats-tab-label). */}
-      <div className="scr-stats-tab-line">
-      <span className="scr-stats-tab-label" aria-hidden>유형</span>
-      <div className="scr-line-tabs scr-stats-size-tabs" role="tablist" aria-label="유형">
-        {KIND_TABS.map((t) => (
-          <Fragment key={t.value}>
-            {/* 전체와 1:1 사이 구분선(2026-10-26, 요청: "통계 게임 유형에서 팀전과 1:1 사이에 | 구분선 넣기") */}
-            {t.value === "1" && <span className="scr-line-tab-sep" aria-hidden>|</span>}
-            <button
-              type="button" role="tab"
-              aria-selected={t.value === kind}
-              className={cx("scr-line-tab-btn", t.value === kind && "is-on")}
-              onClick={() => setKind(t.value)}
-            >
-              {t.label}
-            </button>
-          </Fragment>
-        ))}
-      </div>
-      {/* 1:1 옆 아이콘 둘(★ 래더 합침) — 실제 실력 순위(리스트표) · 역대 퀸(왕관). 1:1 을 고른 때만 켜진다. */}
-      <span className="scr-stats-solo-icons">
-        <button type="button" className="scr-stats-solo-ico" disabled={kind !== "1"} onClick={() => setSoloModal("rating")}
-          title={kind === "1" ? "실제 실력 순위 — 처음부터 쌓인 1:1 레이팅" : "1:1 을 고르면 켜져요"} aria-label="실제 실력 순위">
-          <ListOrdered size={17} aria-hidden />
-        </button>
-        <button type="button" className="scr-stats-solo-ico" disabled={kind !== "1"} onClick={() => setSoloModal("queens")}
-          title={kind === "1" ? "역대 퀸 — 달마다 1:1 랭크포인트 1위" : "1:1 을 고르면 켜져요"} aria-label="역대 퀸">
-          <Crown size={17} aria-hidden />
-        </button>
-      </span>
-      </div>
-      {!folded && (<>
-      <div className="scr-stats-tab-line">
-      <span className="scr-stats-tab-label" aria-hidden>맵</span>
-      <div className="scr-line-tabs scr-stats-size-tabs scr-stats-map-tabs" role="tablist" aria-label="맵">
-        {MAP_TABS.map((t) => (
-          <button
-            key={t.value} type="button" role="tab"
-            aria-selected={t.value === mapTab}
-            className={cx("scr-line-tab-btn", t.value === mapTab && "is-on")}
-            onClick={() => setMap(t.value)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      </div>
-
-      {/* 검색창과 명수 자리 바꿈(2026-10-20, 요청: "통계의 명수와 검색창 위치 바꾸기") — 검색창이 맵 탭 바로 아래(옛 명수 자리) · 명수와 "전부 펼치기"는
+      {/* 검색창과 명수 자리 바꿈(2026-10-20, 요청: "통계의 명수와 검색창 위치 바꾸기") — 검색창이 필터 줄 바로 아래(옛 명수 자리) · 명수와 "전부 펼치기"는
           정렬 줄 바로 위(옛 검색창 자리)로. 클랜원 전체는 아래 표(StatGrid)의 맨 윗줄이다. */}
       <div className="scr-stats-search">
         <ChipInput values={users} onChange={setUsers} options={userOpts} placeholder="유저 닉네임" />
       </div>
-      </>)}
       {/* ★ 명수 줄은 자료가 오기 전에도 자리를 잡아 둔다(2026-11-17, 요청: "미리 자리 확보해놓구 필터랑 저부분 사이 갭 늘리기") — 늦게 끼어들며 아래 표를 밀지 않게
-          줄(높이)은 늘 두고 글자만 자료가 오면 채운다. 옛: 자료가 온 뒤에야 줄을 그렸다. 위 틈은 global.css .scr-stats-count-row(폰 접힘 · 기간 줄 바로 아래). */}
+          줄(높이)은 늘 두고 글자만 자료가 오면 채운다. 옛: 자료가 온 뒤에야 줄을 그렸다. */}
       {/* ★ 명수 줄과 정렬 줄을 한 줄로(2026-11-18, 요청: "통계의 인원결과줄과 wpa란? 종족펼치기 버튼 이거를 한줄로 합치기") — 왼쪽 명수 · 게임 · 경기 수준,
           오른끝 WPA란? · 종족별(WPA란? 의 margin-left auto 가 민다). 오른끝은 그대로 보이는 표 오른변에 맞춘다(PC sortW). 좁으면 단추 둘이 다음 줄 오른끝으로 접힌다.
           옛: 명수 줄(header) 아래 따로 정렬 줄(div.scr-stats-sort · 2026-11-17 왼쪽 걷은 뒤 단추 둘만 남았다). */}
@@ -678,7 +561,7 @@ export default function ClanStatsScreen() {
             rows={cards.map((c) => ({ member: c.member, stats: c.stats, byRace: c.entry?.byRace, mainRaces: c.entry?.mainRaces, mainRace: c.entry?.mainRace, tierByRace: c.entry?.tierByRace, tier: c.entry?.tier, mainTier: c.entry?.mainTier, rankScore: c.entry?.rankScore ?? null }))}
             noWpa   /* WPA 칸은 어느 조회에도 없다(2026-11-26, 요청: "wpa컬럼도 나오는 곳 없게") — 유형 전체 월별의 WPA/티어 칸만(옛: 1:1 만 걷음 · 2026-11-17) */
             rankPts={kind === "1"}   /* WPA 자리에 랭크포인트 획득(★ 래더 합침 · 종합 묶음만) */
-            tier={showTier}   /* 티어 정식(2026-10-28, 요청: "이제 통계에 티어 정식으로 추가" — 옛 `?tier=1` 문을 걷었다) · 유형 전체의 한 달 조회에서만(위 showTier ★) */
+            tier={showTier}   /* 티어 정식(2026-10-28, 요청: "이제 통계에 티어 정식으로 추가" — 옛 `?tier=1` 문을 걷었다) · 유형 전체에서만(위 showTier ★) */
             mobile={isMobile}
             sortKeys={shownSort}
             onSortKeys={setSortKeys}
