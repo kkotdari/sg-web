@@ -310,14 +310,14 @@ function RaceCells({ s, t, race, member, clan, tier, noWpa, mobile, main, rp }: 
     <>
       {/* 티어 조회 — WPA/티어 한 칸(위 WpaTierCell ★) · 평균 줄은 "-" */}
       {tier && <WpaTierCell t={clan ? null : t} member={clan ? undefined : member} race={race ?? undefined} className={cx("scr-sg-gstart", m)} more={has ? raceFacts(s!, t) : undefined} />}
-      <TCell member={member} metric={statMetric("plays", race)} className={cx(!tier && "scr-sg-gstart", tier ? wide : m)}><Num v={has ? s!.plays.toLocaleString() : null} /></TCell>
+      {/* ★ 1:1 은 WPA/티어 자리에 랭크포인트 획득(2026-11-18, 요청: "래더를 통계의 1:1 필터 적용으로 통합 · WPA 있던 자리에 랭크포인트 획득") — 종합 묶음만(점수는 사람마다 하나) ·
+          옛 래더 표처럼 "+1,234" · 평균 줄 · 판 없는 사람은 "-". 자리 = 묶음 첫 칸(2026-12-23, 요청: "랭크P를 WPA 자리와 같게 폭도 같게" · 옛: 승률 다음 · 폭은 아래 colsOf). */}
+      {rp !== undefined && <span className={cx("scr-sg-c scr-sg-rp scr-sg-gstart", m)}>{clan || rp === null ? <Dash /> : <Num v={`${rp > 0 ? "+" : ""}${Math.round(rp).toLocaleString()}`} />}</span>}
+      <TCell member={member} metric={statMetric("plays", race)} className={cx(!tier && rp === undefined && "scr-sg-gstart", tier ? wide : m)}><Num v={has ? s!.plays.toLocaleString() : null} /></TCell>
       <TCell member={member} metric={statMetric("rate", race)} className={wide}>{!has ? <Dash /> : <Rate s={s!} />}</TCell>
       {/* WPA(2026-11-12 ★ WpaCell) — 옛 교환 이득 · 교전 참여 · 생산(2026-11-08 밤) 세 칸 자리. 평균 줄은 사람 몫이라 없다(-). */}
       {/* 1:1 은 WPA 칸이 없다(2026-11-17, 요청: "1:1 선택시 WPA 컬럼은 제거" · noWpa) */}
       {!tier && !noWpa && cell("wpa", has && !clan ? <WpaCell t={t} /> : <Dash />)}
-      {/* ★ 1:1 은 그 자리에 랭크포인트 획득(2026-11-18, 요청: "래더를 통계의 1:1 필터 적용으로 통합 · WPA 있던 자리에 랭크포인트 획득") — 종합 묶음만(점수는 사람마다 하나) ·
-          옛 래더 표처럼 "+1,234" · 평균 줄 · 판 없는 사람은 "-". */}
-      {rp !== undefined && <span className={cx("scr-sg-c scr-sg-rp", wide)}>{clan || rp === null ? <Dash /> : <Num v={`${rp > 0 ? "+" : ""}${Math.round(rp).toLocaleString()}`} />}</span>}
       {/* ★ 종족 묶음은 APM · EAPM 칸 없음(2026-11-23, 요청: "세부 종족칸의 apm eapm 제거") — 종합에만. */}
       {race === null && <TCell member={member} metric={statMetric("apm", race)} className={wide}><Num v={has ? s!.avgApm : null} /></TCell>}
       {race === null && <TCell member={member} metric={statMetric("eapm", race)} className={wide}><Num v={has ? s!.avgEapm : null} /></TCell>}
@@ -494,7 +494,17 @@ export default function StatGrid({ clan, rows, mobile, sortKeys, onSortKeys, mul
   /* ★ 주종족 묶음(티어 조회 · 2026-11-23) — 종합 다음 · 종족 앞(같은 날 "순서를 종합 다음에"): 배지 칸 · 인분/티어 칸(묶음 첫 칸과 같은 폭). */
   /* 같은 날 "주종족을 맨 왼쪽으로" — 주종족 두 칸이 종합 앞(유저 바로 다음). */
   const mainCols = (_first: string): string => `${mobile ? "minmax(64px, .8fr)" : "minmax(72px, .8fr)"} `;   // 종족 칸은 모든 조회에(2026-11-26 ★ MainCells)   // 같은 날 저녁 WPA/티어 칸을 걷어 배지 칸 하나
-  const colsOf = (who: string, first: string, rest: string, first0 = first): string => `${who} ${groups.map((_g, gi) => (gi === 0 ? mainCols(first) : "") + [tier ? (gi === 0 && vote ? first0 : first) : rest, ...Array(perOf(gi) - 1).fill(rest)].join(" ")).join(" ")}`;
+  /* ★ 랭크P 칸 = WPA/티어 칸과 같은 폭(2026-12-23, 요청: "랭크P를 WPA 자리와 같게 폭도 같게") — 1:1 의 종족 묶음은 두 칸(게임수 · 승률)이라 그 둘이 세 칸(WPA/티어 · 게임수 · 승률) 몫을 나눠 갖는다:
+     묶음 폭이 두 조회에서 같아야 fr 로 나누는 종합 칸들도 같은 폭으로 선다. */
+  const trk = (s9: string): [number, number] => { const m9 = /minmax\(([\d.]+)px, ([\d.]+)fr\)/.exec(s9); return m9 ? [Number(m9[1]), Number(m9[2])] : [0, 1]; };
+  const bandCols = (gi: number, first: string, rest: string, first0: string): string => {
+    if (rankPts && gi > 0) {
+      const [a, b] = [trk(first), trk(rest)];
+      return Array(2).fill(`minmax(${(a[0] + 2 * b[0]) / 2}px, ${(a[1] + 2 * b[1]) / 2}fr)`).join(" ");
+    }
+    return [tier || rankPts ? (gi === 0 && vote ? first0 : first) : rest, ...Array(perOf(gi) - 1).fill(rest)].join(" ");
+  };
+  const colsOf = (who: string, first: string, rest: string, first0 = first): string => `${who} ${groups.map((_g, gi) => (gi === 0 ? mainCols(first) : "") + bandCols(gi, first, rest, first0)).join(" ")}`;
   /** 머리 윗줄 묶음 칸 수(주종족 묶음이 있으면 하나 더) — 열 강조의 머리 자리 셈. */
   const nHg = groups.length;   // 대표 종족 '종족' 칸은 두 줄 덮는 칸(윗줄 묶음 아님 · 아래 hcolCss 에서 따로)
   const gridRef = useRef<HTMLDivElement>(null);
@@ -586,7 +596,7 @@ export default function StatGrid({ clan, rows, mobile, sortKeys, onSortKeys, mul
       ))}
       {groups.map((r) => (
         <Fragment key={r ?? "종합"}>
-          {(rankPts && !r ? [...SUBS.slice(0, 2), ["랭크P", "rp"] as const, ...SUBS.slice(2)] : r ? SUBS.filter(([, k9]) => k9 !== "apm" && k9 !== "eapm") : SUBS).map(([h, k], i) => {
+          {(rankPts && !r ? [["랭크P", "rp"] as const, ...SUBS] : r ? SUBS.filter(([, k9]) => k9 !== "apm" && k9 !== "eapm") : SUBS).map(([h, k], i) => {
             /* 폰: 좁을 때는 종족마다 첫 칸(티어 · 티어 없는 조회는 게임수) 만 · 넓을 때 다(RaceCells 와 같은 가름). */
             const wideOnly = m && i >= 1;
             return (
