@@ -188,10 +188,29 @@ export default function ClanStatsScreen() {
     () => [...new Set([currentMonthValue(), month, ...picks])].sort().reverse().map((m) => ({ value: m, label: yearMonthLabel(m) })),
     [picks, month],
   );
+  interface StatsView {
+    key: string;
+    /** 이 자료를 물은 유형(전체 · 1:1) — 표의 칸은 이것을 따른다(아래 shownKind ★). */
+    kind: typeof kind;
+    memberIds: string[];
+    stats: Record<string, MemberStatsEntry>;
+    /** 달별 변화("YYYY-MM" → 회원 → 줄) — 응답 trend 를 회원별로 펼친 것. */
+    trend: Record<string, Record<string, MemberStatsEntry>> | null;
+    /** 달별 평균 줄(응답 trendClan 에 trendGames 의 경기 수를 얹은 것 · 2026-10-25 평균 행 팝오버). */
+    trendClan: Record<string, TrendEntry> | null;
+    clan: MemberStatsEntry | null;
+    /** 실제 경기 수(응답 clanGames · 2026-12-23) — clan.overall.plays 는 사람이 뛴 횟수라 몇 배 크다. */
+    clanGames: number;
+  }
+  const [view, setView] = useState<StatsView | null>(null);
+  /* ★ '일대일만'을 켜고 끄면 새 자료가 올 때까지 **옛 표를 옛 칸 그대로** 둔다 — 달을 바꿀 때와 똑같이(로딩 표시만 얹힌다 · 흐리게 하지 않는다)(2026-12-23, 요청: "일대일만 온오프시 로딩중엔 기존 화면 보이게 · 흐리게 안하기 · 월 바꾸듯 똑같이") —
+     유형마다 칸이 달라(WPA/티어 ↔ 랭크P) 칸은 고른 유형이 아니라 **지금 보이는 자료의 유형**을 따르고, 자료가 오면 칸 · 값이 함께 바뀐다.
+     되물림(같은 날): 칸만 먼저 바뀌어 옛 자료가 새 칸에 한 번 그려짐("현재 데이터로 표시되서 한번 바뀜") → 표를 내리고 로딩만. */
+  const shownKind = view?.kind ?? kind;
   /* ★ 티어는 **유형 전체**일 때만(2026-10-28, 요청: "티어는 맵 전체일 때만 표시 · 팀전 전체 맵 전체일 때만") — 티어는 내전 전체(팀전 + 1:1 · 2026-12-23,
      요청: "티어도 일대일 포함 내전 전체로") 판으로 매기므로 그 조회에서만 칸의 게임수 · 승률과 같은 판을 본다. */
   /* (2026-11-23 저녁, 요청: "티어는 월별에서만 나오면 돼") — 기간이 이제 늘 한 달이라 따로 가르지 않는다(2026-12-23 · 날짜 지정 걷음). */
-  const showTier = kind === "all";
+  const showTier = shownKind === "all";
   /* ★ 티어 칸 위아래 표(StatGrid StatVoteCtl ★ · 2026-11-16, 요청: "사람별로 11월 전체 팀전 티어 조회 때만") — 한 달 · 유형 전체 · 맵 전체 · 로그인한 사람에게,
      서버가 그 달을 열어 둔 때만(sg-api tier_votes VOTE_MONTHS) 다이얼이 선다. 누르면 내 표를 바로 바꾸고(낙관) 서버에 낸 뒤 표를 다시 받는다(덤 · 티어 · 차례가 서버 셈으로). */
   const me = useAppStore((s) => s.user);
@@ -232,10 +251,10 @@ export default function ClanStatsScreen() {
     /* 랭크포인트(rp)는 1:1 에만 있는 칸(아래 ★ 래더 합침) — 다른 조회에선 그 자를 뺀다. */
     if (showTier) { const t = sortKeys.filter((k) => k !== "rp"); return t.length > 0 ? t : [DEFAULT_SORT]; }
     /* 1:1 은 WPA 칸도 없다(2026-11-17 · StatGrid noWpa) — 그 자로는 줄 세우지 않는다. */
-    const rest = sortKeys.filter((k) => k !== "tier" && !k.endsWith(":tier") && k !== "wpa" && !k.endsWith(":wpa") && !(kind !== "1" && k === "rp"));
+    const rest = sortKeys.filter((k) => k !== "tier" && !k.endsWith(":tier") && k !== "wpa" && !k.endsWith(":wpa") && !(shownKind !== "1" && k === "rp"));
     /* 1:1 의 기본 = 랭크포인트 획득 내림차순(래더 표의 순서 · 2026-11-18) · 그 밖은 전체 승률. */
-    return rest.length > 0 ? rest : [kind === "1" ? "rp" : "rate"];
-  }, [sortKeys, showTier, kind]);
+    return rest.length > 0 ? rest : [shownKind === "1" ? "rp" : "rate"];
+  }, [sortKeys, showTier, shownKind]);
   useEffect(() => () => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has("period") && !q.has("size") && !q.has("map")) return;
@@ -265,24 +284,6 @@ export default function ClanStatsScreen() {
   const debouncedSignature = useDebouncedValue(queryKeySignature, 300);
   const debouncedQuery = useMemo(() => JSON.parse(debouncedSignature) as typeof queryKey, [debouncedSignature]);
 
-  interface StatsView {
-    key: string;
-    /** 이 자료를 물은 유형(전체 · 1:1) — 지금 고른 것과 다르면 안 보인다(아래 view ★). */
-    kind: typeof kind;
-    memberIds: string[];
-    stats: Record<string, MemberStatsEntry>;
-    /** 달별 변화("YYYY-MM" → 회원 → 줄) — 응답 trend 를 회원별로 펼친 것. */
-    trend: Record<string, Record<string, MemberStatsEntry>> | null;
-    /** 달별 평균 줄(응답 trendClan 에 trendGames 의 경기 수를 얹은 것 · 2026-10-25 평균 행 팝오버). */
-    trendClan: Record<string, TrendEntry> | null;
-    clan: MemberStatsEntry | null;
-    /** 실제 경기 수(응답 clanGames · 2026-12-23) — clan.overall.plays 는 사람이 뛴 횟수라 몇 배 크다. */
-    clanGames: number;
-  }
-  const [loaded, setView] = useState<StatsView | null>(null);
-  /* ★ '일대일만'을 켜고 끄면 바로 로딩부터(2026-12-23, 요청: "일대일만과 전체 전환할때 로딩후 데이터가 나오면 좋겠어 · 현재 데이터로 표시되서 한번 바뀜") —
-     유형마다 칸이 달라(WPA/티어 ↔ 랭크P) 옛 자료가 새 칸으로 한 번 그려졌다가 바뀌었다. 달을 바꿀 때는 칸이 같아 옛 표를 흐리게 둔 채 기다린다(refreshing). */
-  const view = loaded?.kind === kind ? loaded : null;
   const [error, setError] = useState("");
   const firstLoad = view === null;
   const refreshing = view !== null && view.key !== debouncedSignature;
@@ -555,7 +556,7 @@ export default function ClanStatsScreen() {
             clan={view?.clan ? { stats: view.clan.overall, byRace: view.clan.byRace, main: view.clan.main } : null}
             rows={cards.map((c) => ({ member: c.member, stats: c.stats, byRace: c.entry?.byRace, mainRaces: c.entry?.mainRaces, mainRace: c.entry?.mainRace, tierByRace: c.entry?.tierByRace, tier: c.entry?.tier, mainTier: c.entry?.mainTier, rankScore: c.entry?.rankScore ?? null }))}
             noWpa   /* WPA 칸은 어느 조회에도 없다(2026-11-26, 요청: "wpa컬럼도 나오는 곳 없게") — 유형 전체 월별의 WPA/티어 칸만(옛: 1:1 만 걷음 · 2026-11-17) */
-            rankPts={kind === "1"}   /* WPA 자리에 랭크포인트 획득(★ 래더 합침 · 종합 묶음만) */
+            rankPts={shownKind === "1"}   /* WPA 자리에 랭크포인트 획득(★ 래더 합침 · 종합 묶음만) */
             tier={showTier}   /* 티어 정식(2026-10-28, 요청: "이제 통계에 티어 정식으로 추가" — 옛 `?tier=1` 문을 걷었다) · 유형 전체에서만(위 showTier ★) */
             mobile={isMobile}
             sortKeys={shownSort}
