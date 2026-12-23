@@ -22,14 +22,24 @@ interface AdminMenuProps {
   onOpenChange?: (open: boolean) => void;
   /** 펼침 창 자리(mobile 꼴만 · 기본 아래 — 2026-11-24 PC 떠 있는 줄의 운영은 "top": 단추 바로 위). */
   placement?: Placement;
+  /** ★ 펼침을 탭바가 쥔다(2026-12-23 · useBarPops ★ — 운영 · 서랍은 한 번에 하나). 없으면 제 단추가 여닫는다(nav · drawer 꼴). */
+  bar?: AdminBarCtl;
+}
+/** 탭바 운영의 여닫기(useBarPops 를 Header 가 이어 준다). 마우스를 얹으면 열리고 떠나면 닫힌다(2026-12-01, 요청: "피시에서 탭바의 운영 마우스오버 시 메뉴 자동 노출 ·
+ *  부드럽게 애니메이션 · 이동 시 사라짐") · 터치는 눌러서. */
+export interface AdminBarCtl {
+  open: boolean;
+  /** 부드럽게 사라지는 중(그리기만 하고 못 누른다). */
+  out: boolean;
+  onEnter: () => void;
+  onHold: () => void;
+  onLeave: () => void;
+  onOpen: () => void;
+  onClose: () => void;
 }
 
-
-const HOVER_CLOSE_MS = 180;   // 단추에서 창으로 옮겨 가는 틈
-const HOVER_OUT_MS = 140;     // 사라지는 움직임(global.css scr-menu-pop-bar-out 과 같은 길이)
-
 export default function AdminMenu({
-  screen, onNavigate, variant, onOpenChange, title = "운영", menuItems, placement,
+  screen, onNavigate, variant, onOpenChange, title = "운영", menuItems, placement, bar,
 }: AdminMenuProps) {
   const items: AdminItem[] = menuItems ?? [
     { key: "members", label: "회원", isActive: screen === "members", onSelect: () => onNavigate("members") },
@@ -38,31 +48,11 @@ export default function AdminMenu({
     { key: "control", label: "제어판", isActive: screen === "control", onSelect: () => onNavigate("control") },
   ];
   const activeInAdmin = items.some((i) => i.isActive);
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = bar ? bar.open : ownOpen;
+  const setOpen = (v: boolean): void => { if (!bar) setOwnOpen(v); else if (v) bar.onOpen(); else bar.onClose(); };
   useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
-  /* ★ PC 떠 있는 줄의 운영(placement 있음)은 마우스를 올리면 열리고 떠나면 닫힌다(2026-12-01, 요청: "피시에서 탭바의 운영 마우스오버 시 메뉴 자동 노출 ·
-     부드럽게 애니메이션 · 이동 시 사라짐") — 단추 ↔ 창 사이 틈(26px)을 건너는 동안은 안 닫히게 잠깐(HOVER_CLOSE_MS) 기다린다 · 닫힐 때도 짧게 사라진다(leaving). */
-  const hover = !!placement;
-  const [leaving, setLeaving] = useState(false);
-  const closeTimer = useRef<number | undefined>(undefined);
-  const leaveTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => { window.clearTimeout(closeTimer.current); window.clearTimeout(leaveTimer.current); }, []);
-  const hoverIn = (e: React.PointerEvent): void => {
-    if (!hover || e.pointerType !== "mouse") return;
-    window.clearTimeout(closeTimer.current);
-    window.clearTimeout(leaveTimer.current);
-    setLeaving(false);
-    setOpen(true);
-  };
-  const hoverOut = (e: React.PointerEvent): void => {
-    if (!hover || e.pointerType !== "mouse") return;
-    window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => {
-      setOpen(false);
-      setLeaving(true);
-      leaveTimer.current = window.setTimeout(() => setLeaving(false), HOVER_OUT_MS);
-    }, HOVER_CLOSE_MS);
-  };
+  const onMouse = (run?: () => void) => (e: React.PointerEvent): void => { if (e.pointerType === "mouse") run?.(); };
   const anchorRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLDivElement>(null);
 
@@ -122,7 +112,7 @@ export default function AdminMenu({
   if (variant === "nav") {
     return (
       <div className="scr-menu-pop-rail">
-        <button type="button" className={triggerClass} ref={anchorRef} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className={triggerClass} ref={anchorRef} onClick={() => setOpen(!open)}>
           <span>{title}</span>
           <ChevronDown size={14} className={cx("scr-menu-pop-caret", open && "scr-menu-pop-caret-open")} />
         </button>
@@ -134,16 +124,16 @@ export default function AdminMenu({
   return (
     <div className={cx("scr-menu-pop", `scr-menu-pop-${variant}`)}>
       <button type="button" className={triggerClass} ref={anchorRef}
-        onPointerEnter={hoverIn} onPointerLeave={hoverOut}
-        onClick={(e) => { if (hover && (e.nativeEvent as PointerEvent).pointerType === "mouse") { setOpen(true); return; } setOpen((v) => !v); }}>
+        onPointerEnter={onMouse(bar?.onEnter)} onPointerLeave={onMouse(bar?.onLeave)}
+        onClick={(e) => setOpen((!!bar && (e.nativeEvent as PointerEvent).pointerType === "mouse") || !open)}>
         <span>{title}</span>
         {variant !== "mobile" && <ChevronDown size={14} className={cx("scr-menu-pop-caret", open && "scr-menu-pop-caret-open")} />}
       </button>
 
-      {(open || leaving) && createPortal(
+      {(open || bar?.out) && createPortal(
         <div
-          className={cx("scr-menu-pop-drop scr-scroll", variant === "mobile" && "scr-menu-pop-drop-mobile", placement && "scr-menu-pop-drop-bar", leaving && !open && "is-out")}
-          ref={dropRef} onPointerEnter={hoverIn} onPointerLeave={hoverOut}
+          className={cx("scr-menu-pop-drop scr-scroll", variant === "mobile" && "scr-menu-pop-drop-mobile", placement && "scr-menu-pop-drop-bar", !open && "is-out")}
+          ref={dropRef} onPointerEnter={onMouse(bar?.onHold)} onPointerLeave={onMouse(bar?.onLeave)}
         >
           {optionButtons}
         </div>,

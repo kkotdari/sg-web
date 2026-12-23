@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import NavTab from "./NavTab";
 import AdminMenu from "./AdminMenu";
 import MobileTabBar from "./MobileTabBar";
+import { useBarPops } from "./useBarPops";
 import Avatar from "../components/common/Avatar";
 import BrandLogo from "../components/common/BrandLogo";
 import UploaderInstallModal from "../components/common/UploaderInstallModal";
@@ -26,17 +27,22 @@ interface HeaderProps {
   onLogout: () => void;
 }
 
-const DRAWER_HOVER_CLOSE_MS = 200;   // 서랍 단추 → 서랍 틈을 건너는 몫
+/** 서랍 단추를 뺀 탭(운영 포함) 위의 누름인가. */
+const onOtherTab = (t: EventTarget | null): boolean => t instanceof Element && !!t.closest(".scr-mobile-tab:not(.scr-mobile-tab-menu)");
 
 export default function Header({
   user, screen, onNavigate, onOpenProfile, onLogout,
 }: HeaderProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  /* 서랍 · 탭바 운영은 한 번에 하나(useBarPops ★) — 서랍은 그중 "drawer". */
+  const pops = useBarPops();
+  const menuOpen = pops.open === "drawer";
+  const setMenuOpen = (v: boolean): void => { if (v) pops.show("drawer"); else pops.hide(); };
   const isAdmin = isAdminRole(user.roles);
   const scrollHidden = useHideOnScrollDown(screen);
   const editing = useEditableFocused();
+  const isNarrowHeader = useIsNarrow(960);
   const tabBarHidden = editing;
-  const tabBarMini = scrollHidden && !editing;
+  const tabBarMini = isNarrowHeader && scrollHidden && !editing;   // 폰만 줄어든다 — PC 는 내려 읽어도 늘 제 크기(2026-12-23, 요청: "피시에서 탭바 축소 안하기")
 
   const [lightTheme, setLightTheme] = useLightTheme();
 
@@ -45,35 +51,21 @@ export default function Header({
   const [appSettingsOpen, setAppSettingsOpen] = useState(false);
 
 
-  const [drawerRendered, setDrawerRendered] = useState(false);
+  const drawerRendered = menuOpen || pops.out === "drawer";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerOpenedAtRef = useRef(0);
   const [drawerInteractive, setDrawerInteractive] = useState(false);
-  /* ★ PC 서랍 마우스오버(2026-12-01, 요청: "피시 서랍메뉴도 마우스오버로") — 운영 메뉴(AdminMenu hover ★)와 같은 꼴: 서랍 단추에 올리면 열리고, 단추 · 서랍 둘 다에서
-     떠나면 잠깐(DRAWER_HOVER_CLOSE_MS) 뒤 닫힌다(단추 → 서랍 틈을 건너는 동안은 안 닫힌다). 마우스로 연 서랍은 곧장 누를 수 있다(450ms 막음은 손가락 겹누름 몫). */
-  const hoverOpenRef = useRef(false);
-  const hoverCloseRef = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(hoverCloseRef.current), []);
-  const drawerHover = (on: boolean): void => {
-    window.clearTimeout(hoverCloseRef.current);
-    if (on) { hoverOpenRef.current = true; setMenuOpen(true); return; }
-    hoverCloseRef.current = window.setTimeout(() => setMenuOpen(false), DRAWER_HOVER_CLOSE_MS);
-  };
+  /* ★ PC 서랍 마우스오버(2026-12-01, 요청: "피시 서랍메뉴도 마우스오버로") — 운영 메뉴와 같은 꼴: 서랍 단추에 올리면 열리고, 단추 · 서랍 둘 다에서 떠나면 닫힌다
+     (여닫는 때는 useBarPops ★). 마우스로 연 서랍은 곧장 누를 수 있다(450ms 막음은 손가락 겹누름 몫). */
+  const byMouse = pops.byMouse;
   useEffect(() => {
-    if (menuOpen) {
-      setDrawerRendered(true);
-      drawerOpenedAtRef.current = Date.now();
-      if (hoverOpenRef.current) { setDrawerInteractive(true); const raf = requestAnimationFrame(() => setDrawerOpen(true)); return () => cancelAnimationFrame(raf); }
-      setDrawerInteractive(false);
-      const t = setTimeout(() => setDrawerInteractive(true), 450);
-      const raf = requestAnimationFrame(() => setDrawerOpen(true));
-      return () => { cancelAnimationFrame(raf); clearTimeout(t); };
-    }
-    hoverOpenRef.current = false;
-    setDrawerOpen(false);
-    const t = setTimeout(() => setDrawerRendered(false), 380);
-    return () => clearTimeout(t);
-  }, [menuOpen]);
+    if (!menuOpen) { setDrawerOpen(false); return undefined; }
+    drawerOpenedAtRef.current = Date.now();
+    const raf = requestAnimationFrame(() => setDrawerOpen(true));
+    setDrawerInteractive(byMouse);
+    const t = byMouse ? undefined : setTimeout(() => setDrawerInteractive(true), 450);
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [menuOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const drawerPanelRef = useRef<HTMLDivElement>(null);
   const drawerDragRef = useRef<{ startX: number; startY: number; dragging: boolean } | null>(null);
@@ -113,14 +105,17 @@ export default function Header({
     if (!drawerRendered) return;
     const closeIfOutside = (e: PointerEvent) => {
       if (drawerPanelRef.current?.contains(e.target as Node)) return;
+      const early = Date.now() - drawerOpenedAtRef.current < 450;
+      /* 다른 탭을 누른 것이면 서랍만 걷고 누름은 그 탭으로 보낸다(2026-12-23, 요청: "탭바 메뉴 전환시 … 바로 닫히게") — 옛: 첫 누름은 닫기만 하고 삼켜져 두 번 눌러야 바뀌었다. */
+      if (onOtherTab(e.target) && (e.pointerType === "mouse" || !early)) { pops.cut(); return; }
       e.preventDefault();
       e.stopPropagation();
       swallowNextClick();
-      if (Date.now() - drawerOpenedAtRef.current < 450) return;
+      if (early) return;
       setMenuOpen(false);
     };
     const blockTouch = (e: TouchEvent) => {
-      if (drawerPanelRef.current?.contains(e.target as Node)) return;
+      if (drawerPanelRef.current?.contains(e.target as Node) || onOtherTab(e.target)) return;
       e.preventDefault();
     };
     document.addEventListener("pointerdown", closeIfOutside, true);
@@ -131,15 +126,15 @@ export default function Header({
       document.removeEventListener("touchstart", blockTouch, { capture: true } as EventListenerOptions);
       document.removeEventListener("touchmove", blockTouch);
     };
-  }, [drawerRendered]);
+  }, [drawerRendered]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const go = (s: ScreenKey) => { onNavigate(s); setMenuOpen(false); };
+  /* 메뉴를 고르면 PC 는 떠 있던 창(운영 · 서랍)을 움직임 없이 바로 걷는다(useBarPops ★ — 새 화면 위에 옛 창이 겹쳐 남지 않게) · 폰 서랍은 옛처럼 옆으로 미끄러져 닫힌다. */
+  const go = (s: ScreenKey) => { onNavigate(s); if (pcBar) pops.cut(); else pops.hide(); };
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const profileAnchorRef = useRef<HTMLButtonElement>(null);
   const profileDropRef = useRef<HTMLDivElement>(null);
-  const isNarrowHeader = useIsNarrow(960);
   useLayoutEffect(() => {
     if (!profileMenuOpen || !profileAnchorRef.current || !profileDropRef.current) return;
     return attachPopover(profileAnchorRef.current, profileDropRef.current, { growToContent: true, maxWidth: 200 });
@@ -249,8 +244,8 @@ export default function Header({
             onClickCapture={(e) => {
               if (Date.now() - drawerOpenedAtRef.current < 400) { e.preventDefault(); e.stopPropagation(); }
             }}
-            onPointerEnter={(e) => { if (pcBar && e.pointerType === "mouse") drawerHover(true); }}
-            onPointerLeave={(e) => { if (pcBar && e.pointerType === "mouse") drawerHover(false); }}
+            onPointerEnter={(e) => { if (pcBar && e.pointerType === "mouse") pops.hold("drawer"); }}
+            onPointerLeave={(e) => { if (pcBar && e.pointerType === "mouse") pops.leave(); }}
             onPointerDown={onDrawerPointerDown}
             onPointerMove={onDrawerPointerMove}
             onPointerUp={onDrawerPointerEnd}
@@ -319,8 +314,15 @@ export default function Header({
         onNavigate={go}
         onOpenMenu={() => setMenuOpen(true)}
         items={pcBar ? [...NAV_MENU_ITEMS, ...RAIL_MENU_ITEMS] : undefined}
-        extra={pcBar && isAdmin ? <AdminMenu screen={screen} onNavigate={go} variant="mobile" placement="top" /> : undefined}
-        onMenuHover={pcBar ? drawerHover : undefined}
+        extra={pcBar && isAdmin ? (
+          <AdminMenu screen={screen} onNavigate={go} variant="mobile" placement="top" bar={{
+            open: pops.open === "admin", out: pops.out === "admin",
+            onEnter: () => pops.enter("admin"), onHold: () => pops.hold("admin"), onLeave: pops.leave,
+            onOpen: () => pops.show("admin"), onClose: () => pops.cut("admin"),
+          }} />
+        ) : undefined}
+        onMenuHover={pcBar ? (on) => (on ? pops.enter("drawer") : pops.leave()) : undefined}
+        onTabHover={pcBar ? (on) => (on ? pops.enter(null) : pops.leave()) : undefined}
       />
     </header>
     </>
