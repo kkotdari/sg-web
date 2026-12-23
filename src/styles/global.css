@@ -1061,6 +1061,8 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
 /* ★ 통계 머리 두 줄(2026-11-13, 요청: "팀 구성하기는 통계 타이틀 옆 오른쪽 · 필터는 타이틀에서 한 줄 아래로") — 제목 줄(제목 · 팀 구성하기 오른끝) / 필터 한 줄(.scr-stats-filter). */
 .scr-stats-screen-v2 > .scr-v2-toolbar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "filter"; row-gap: 8px; }
 .scr-stats-screen-v2 > .scr-v2-toolbar > .scr-stats-filter { grid-area: filter; }
+/* PC — 필터 줄과 유저 검색 사이는 화면의 줄 틈 10px 만(폰 8 과 비슷하게 · 2026-12-23, 지적: "필터 첫줄 아래 패딩이 너무 큰데") — 모든 화면 공통 머리의 아래 여백 28 은 머리와 본문 사이 몫인데, 여기선 검색칸이 필터의 이어지는 줄이다. */
+@media (min-width: 961px) { .scr-stats-screen-v2 > .scr-v2-toolbar { padding-bottom: 0; } }
 
 /* 글귀(N명)와 단추를 **가운데로** 맞춘다(2026-10, 지적: "N명하고 전부 펼치기 버튼 높이 안맞음") — 단추는 안에 아이콘이 있어
    글줄 바닥(baseline)으로는 안 맞는다. */
