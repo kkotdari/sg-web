@@ -291,8 +291,9 @@ export default memo(function GameListPage({
         </div>
       </div>
       {titleAction && <div className="scr-title-actions">{titleAction}</div>}
-      {/* ★ 쇼츠 줄(2026-11-19, 요청: "쇼츠는 게임목록 최상단에 정사각형 형태로") — 모든 판의 쇼츠 새것부터 · 없으면 안 선다 · 고르기 중엔 걷는다. */}
-      {!selection?.mode && <ShortsStrip key={gameTab === "fame" ? "fame" : "all"} fame={gameTab === "fame"} />}
+      {/* ★ 쇼츠 줄(2026-11-19, 요청: "쇼츠는 게임목록 최상단에 정사각형 형태로") — 모든 판의 쇼츠 새것부터 · 없으면 안 선다.
+          고르기 중에도 그대로 둔다(2026-12-23, 지적: "게임 화면 전체 클릭시 쇼츠가 사라짐" · 옛: 고르기 중엔 걷어 목록이 위로 튀었다). */}
+      <ShortsStrip key={gameTab === "fame" ? "fame" : "all"} fame={gameTab === "fame"} />
       <GameSearchForm
         value={gameForm}
         onApply={(next) => setFormRaw(encodeGameSearch(next))}
