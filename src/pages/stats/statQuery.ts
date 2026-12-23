@@ -26,7 +26,7 @@ export type SizeTab = (typeof SIZE_TABS)[number]["value"];
 /** 탭 → 서버 조건 — 규모(teamSize)는 두 편 다 그 머릿수인 판만. 1:1 은 일대일 판(0101)의 한 명 대 한 명. */
 export const kindQuery = (v: SizeTab): { matchType: GameType | StatsAllTypes; teamSize?: number } =>
   (v === "all" ? { matchType: ALL_TYPES } : { matchType: v === "1" ? SOLO_TYPE : TEAM_TYPE, teamSize: Number(v) });
-/* 관리자 WPA 상세보기의 맵 탭 — 통계 화면은 2026-12-23부터 모든 대표맵 드롭다운이라(ClanStatsScreen mapOpts · 서버 stats/filters) 안 쓴다.
+/* 관리자 WPA 상세보기의 맵 탭 — 통계 화면은 맵을 안 고른다(2026-12-23, 요청: "맵선택 제거").
    (2026-10-20, 요청: "팀전 필터 밑에 맵 필터" → "기본은 빨무 · 빨무 헌터 투혼 전체 순 · 대표맵 빨무 헌터 투혼은 이미 만들어져 있음 · 그 외는 없애기")
    — 서버 mapGroup: 그 대표맵(map_canon)에 묶인 맵의 판(sg-api repository MAP_GROUP_LIKES). 전체 = 맵을 안 가림. */
 /* 전체를 맨 앞으로(2026-10-28, 요청: "전체를 맨 앞으로" — 기본값도 전체 · 옛: 빨무 헌터 투혼 전체). */

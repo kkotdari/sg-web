@@ -19,7 +19,7 @@ interface SelectProps {
   className?: string;
   size?: "md" | "sm";
   minDropWidth?: number;
-  /** ★ 넉넉한 목록(2026-12-23, 요청: "스크롤로 유연하고 시원스럽게 목록 조회해서 선택하게" · 통계 필터의 달 · 맵) — 목록 폭(px)을 주면 줄을 키우고(.scr-cselect-roomy) ·
+  /** ★ 넉넉한 목록(2026-12-23, 요청: "스크롤로 유연하고 시원스럽게 목록 조회해서 선택하게" · 통계 필터의 달) — 목록 폭(px)을 주면 줄을 키우고(.scr-cselect-roomy) ·
    *  긴 목록은 고른 줄이 가운데 오게 열고 · 단추 바로 아래에 붙인다(popover simple ★ — 아이폰 홈 화면 앱에서 이 자리의 달 창이 위로 뒤집혔다). */
   roomyWidth?: number;
   disabled?: boolean;

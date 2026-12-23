@@ -98,7 +98,7 @@ export interface GameResultStatsParams {
   ratingScope?: "total" | "period";
   /** 팀 규모 — 두 편 다 그 머릿수인 판만(statQuery kindQuery · 2026-10-20). */
   teamSize?: number;
-  /** 맵 — 그 대표맵에 묶인 맵의 판만. 대표맵 번호(통계 화면의 맵 드롭다운 · 2026-12-23) 또는 옛 무리 이름 fastest · hunter · spirit(관리자 WPA 상세보기 · 2026-10-20). 없으면 모든 맵. */
+  /** 맵 — 그 대표맵에 묶인 맵의 판만. 대표맵 번호(2026-12-23 · 지금 쓰는 화면 없음) 또는 옛 무리 이름 fastest · hunter · spirit(관리자 WPA 상세보기 · 2026-10-20). 없으면 모든 맵. */
   mapGroup?: string;
   /** 달별 변화 — dateTo 가 든 달을 마지막으로 N 달의 사람 줄을 응답 trend 에 함께(2026-10-24 · 요청 한 번). */
   trendMonths?: number;

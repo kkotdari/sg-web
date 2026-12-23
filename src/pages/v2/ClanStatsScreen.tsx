@@ -21,12 +21,10 @@ import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { cx } from "../../utils/format";
 import { showToast } from "../../components/common/Toast";
 import StatsPoll from "../../components/stats/StatsPoll";
-import type { BaseRace, GameResultStatsResponse, MapCanon, Member, MemberStats, MemberStatsEntry } from "../../types";
+import type { BaseRace, GameResultStatsResponse, Member, MemberStats, MemberStatsEntry } from "../../types";
 
 /* (걷음 2026-11-17, 요청: 정렬 줄 왼쪽 "정렬 · 여러 기준 · 종합 WPA/티어" 제거) 정렬 자 이름(sortLabel · 정렬 줄 "정렬: 전체 승률 › APM") — 고른 자는 표 머리 화살표가 보인다. */
 
-/** 맵 드롭다운의 기본(맵을 안 가림) — 라벨 없이 서는 단추라 "전체"가 아니라 "전체 맵"으로 적는다(2026-12-23). */
-const MAP_ALL: SelectOption = { value: "all", label: "전체 맵" };
 
 const EMPTY_STATS: MemberStats = {
   plays: 0, wins: 0, losses: 0, draws: 0, winRate: 0, bests: 0,
@@ -172,37 +170,32 @@ export default function ClanStatsScreen() {
     return members.filter((m) => m.status !== "suspended" && m.status !== "pending" && (terms.length === 0 || terms.some((t) => memberMatchesTerm(m, t))));
   }, [members, users]);
 
-  /* ★ 필터 셋 — 달 하나 · 맵 · 일대일만(2026-12-23 개편 · 아래 .scr-stats-filter ★). 셋 다 주소에 산다(period · size · map — 옛 열쇠 이름 그대로라 ?size=1 링크가 살아 있다).
+  /* ★ 필터 — 달 하나 · 일대일만(2026-12-23 개편 · 아래 .scr-stats-filter ★ · 맵은 안 고른다). 둘 다 주소에 산다(period · size — 옛 열쇠 이름 그대로라 ?size=1 링크가 살아 있다).
      달의 기본은 이번 달(2026-10-28, 요청: "조회 최근달로 변경") · 옛 주소(날짜 지정 · 오늘 · 전체 · 여러 달)는 달 하나로 읽는다(statQuery monthOfPeriod ★). */
   const [periodRaw, setPeriod] = useUrlState("period", currentMonthValue());
   const month = monthOfPeriod(periodRaw);
   const [kindRaw, setKind] = useUrlState("size", "all");
   const kind = kindTabOf(kindRaw);
-  const [mapRaw, setMap] = useUrlState("map", MAP_ALL.value);
-  /* 고를 달 · 대표맵 목록(서버 stats/filters) — 들어올 때 한 번. 못 받아도 이번 달 · 전체 맵은 그대로 볼 수 있다. */
-  const [picks, setPicks] = useState<{ months: string[]; maps: MapCanon[] } | null>(null);
+  /* 고를 달 목록(서버 stats/filters) — 들어올 때 한 번. 못 받아도 이번 달은 그대로 볼 수 있다. */
+  const [picks, setPicks] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
-    api.getStatsFilters().then((p) => { if (live) setPicks(p); }).catch(() => undefined);
+    api.getStatsFilters().then((p) => { if (live) setPicks(p.months); }).catch(() => undefined);
     return () => { live = false; };
   }, []);
   /* 달 — 통계에 드는 판이 있는 달 + 이번 달(판이 아직 없어도 기본값) + 지금 보는 달(옛 주소) · 새 달부터. */
   const monthOpts = useMemo<SelectOption[]>(
-    () => [...new Set([currentMonthValue(), month, ...(picks?.months ?? [])])].sort().reverse().map((m) => ({ value: m, label: yearMonthLabel(m) })),
+    () => [...new Set([currentMonthValue(), month, ...picks])].sort().reverse().map((m) => ({ value: m, label: yearMonthLabel(m) })),
     [picks, month],
   );
-  /* 맵 — 모든 대표맵(많이 한 맵부터 · 값은 대표맵 번호). 주소의 옛 값(fastest · hunter · spirit)과 지워진 대표맵은 전체로 본다. */
-  const mapOpts = useMemo<SelectOption[]>(() => [MAP_ALL, ...(picks?.maps ?? []).map((m) => ({ value: String(m.id), label: m.name }))], [picks]);
-  const map = /^\d+$/.test(mapRaw) && (!picks || mapOpts.some((o) => o.value === mapRaw)) ? mapRaw : MAP_ALL.value;
   /* ★ 티어는 **유형 전체**일 때만(2026-10-28, 요청: "티어는 맵 전체일 때만 표시 · 팀전 전체 맵 전체일 때만") — 티어는 내전 전체(팀전 + 1:1 · 2026-12-23,
      요청: "티어도 일대일 포함 내전 전체로") 판으로 매기므로 그 조회에서만 칸의 게임수 · 승률과 같은 판을 본다. */
-  /* (2026-11-10, 요청: "통계에 맵 필터 있잖아 · 그거별로 조회 시 티어 나오게") — 맵을 골라도 보인다: 서버가 그 맵 판으로 티어를 낸다(tier_rows map_group).
-     (2026-11-23 저녁, 요청: "티어는 월별에서만 나오면 돼") — 기간이 이제 늘 한 달이라 따로 가르지 않는다(2026-12-23 · 날짜 지정 걷음). */
+  /* (2026-11-23 저녁, 요청: "티어는 월별에서만 나오면 돼") — 기간이 이제 늘 한 달이라 따로 가르지 않는다(2026-12-23 · 날짜 지정 걷음). */
   const showTier = kind === "all";
   /* ★ 티어 칸 위아래 표(StatGrid StatVoteCtl ★ · 2026-11-16, 요청: "사람별로 11월 전체 팀전 티어 조회 때만") — 한 달 · 유형 전체 · 맵 전체 · 로그인한 사람에게,
      서버가 그 달을 열어 둔 때만(sg-api tier_votes VOTE_MONTHS) 다이얼이 선다. 누르면 내 표를 바로 바꾸고(낙관) 서버에 낸 뒤 표를 다시 받는다(덤 · 티어 · 차례가 서버 셈으로). */
   const me = useAppStore((s) => s.user);
-  const voteMonth = TIER_VOTE_ON && kind === "all" && map === MAP_ALL.value && me ? month : null;
+  const voteMonth = TIER_VOTE_ON && kind === "all" && me ? month : null;
   const [voteMine, setVoteMine] = useState<{ month: string; mine: Record<string, number> } | null>(null);
   const [voteBusy, setVoteBusy] = useState<string | null>(null);
   const [statsTick, setStatsTick] = useState(0);
@@ -265,9 +258,8 @@ export default function ClanStatsScreen() {
       memberIds: statMembers(members, monthInputToRange(month)).map((m) => m.id).sort().join(","),
       month,
       kind,
-      map,
     }),
-    [members, month, kind, map],
+    [members, month, kind],
   );
   const queryKeySignature = useMemo(() => JSON.stringify(queryKey), [queryKey]);
   const debouncedSignature = useDebouncedValue(queryKeySignature, 300);
@@ -289,7 +281,7 @@ export default function ClanStatsScreen() {
   }
   const [loaded, setView] = useState<StatsView | null>(null);
   /* ★ '일대일만'을 켜고 끄면 바로 로딩부터(2026-12-23, 요청: "일대일만과 전체 전환할때 로딩후 데이터가 나오면 좋겠어 · 현재 데이터로 표시되서 한번 바뀜") —
-     유형마다 칸이 달라(WPA/티어 ↔ 랭크P) 옛 자료가 새 칸으로 한 번 그려졌다가 바뀌었다. 달 · 맵을 바꿀 때는 칸이 같아 옛 표를 흐리게 둔 채 기다린다(refreshing). */
+     유형마다 칸이 달라(WPA/티어 ↔ 랭크P) 옛 자료가 새 칸으로 한 번 그려졌다가 바뀌었다. 달을 바꿀 때는 칸이 같아 옛 표를 흐리게 둔 채 기다린다(refreshing). */
   const view = loaded?.kind === kind ? loaded : null;
   const [error, setError] = useState("");
   const firstLoad = view === null;
@@ -315,12 +307,11 @@ export default function ClanStatsScreen() {
       memberIds,
       dateFrom: qRange.from, dateTo: qRange.to, race: "all",
       ...kindQuery(debouncedQuery.kind),
-      mapGroup: debouncedQuery.map === MAP_ALL.value ? undefined : debouncedQuery.map,
       /* 변화 그래프 재료를 **같은 요청에**(2026-10-24, 요청: "통계 요청 자체를 바꿔서 7달치를 한 응답에") — dateTo 가 든 달이 마지막 ·
          다섯 달(TREND_MONTHS · 2026-10-28 · 옛 7). */
       trendMonths: TREND_MONTHS,
       /* 종족별 티어(2026-11-04, 요청: "종족별 티어로 변경 · 전체 티어는 이제 없음") — 표의 티어 칸은 종족마다(StatGrid RaceCells ★) · 달별 변화도. */
-      tierByRace: debouncedQuery.kind === "all",   // 맵을 골라도(2026-11-10 · 서버가 그 맵 판으로)
+      tierByRace: debouncedQuery.kind === "all",
       /* 1:1 은 그 기간에 번 랭크포인트(래더 표의 "이 달에 번 점수" · rankScore)를 싣는다(2026-11-18 ★ 래더 합침). */
       ratingScope: debouncedQuery.kind === "1" ? "period" : undefined,
     }).then((res) => {
@@ -480,12 +471,11 @@ export default function ClanStatsScreen() {
           <SnapButton className="scr-stats-snap" fileName={`통계-${month}`}
             parts={() => {
               const grid = listRef.current?.querySelector<HTMLElement>(showRaces ? ".scr-sg" : ".scr-sg-sizer") ?? null;
-              const mapName = mapOpts.find((o) => o.value === map)?.label ?? "";
-              const head = `통계 · ${yearMonthLabel(month)}${kind === "1" ? " · 일대일만" : ""} · ${mapName}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${view.clanGames.toLocaleString()}게임` : ""}`;
+              const head = `통계 · ${yearMonthLabel(month)}${kind === "1" ? " · 일대일만" : ""}${users.length > 0 ? ` · 유저 ${users.join(", ")}` : ""}${view?.clan ? ` · ${viewMembers.length}명 · ${view.clanGames.toLocaleString()}게임` : ""}`;
               return [head, ...(grid ? [grid] : [])];
             }} />
           {/* ★ 1:1 순위 창 둘 — 실제 실력 순위(리스트표) · 역대 퀸(왕관). 팀 구성하기 왼쪽(2026-12-23, 요청: "실력순위 역대퀸은 팀구성하기 왼쪽으로 이동" ·
-              옛: 유형 옆 — 2026-11-18 ★ 래더 합침). '일대일만'을 켠 동안은 달 · 맵과 무관하게 늘 열린다(요청: "일대일만 체크박스 → 선택시 실력순위 역대퀸 버튼 항상 활성화"). */}
+              옛: 유형 옆 — 2026-11-18 ★ 래더 합침). '일대일만'을 켠 동안은 달과 무관하게 늘 열린다(요청: "일대일만 체크박스 → 선택시 실력순위 역대퀸 버튼 항상 활성화"). */}
           <span className="scr-stats-solo-icons">
             <button type="button" className="scr-stats-solo-ico" disabled={kind !== "1"} onClick={() => setSoloModal("rating")}
               title={kind === "1" ? "실제 실력 순위 — 처음부터 쌓인 1:1 레이팅" : "'일대일만'을 켜면 열 수 있어요"} aria-label="실제 실력 순위">
@@ -498,13 +488,12 @@ export default function ClanStatsScreen() {
           </span>
           {teamBuilderBtn}
         </div>
-        {/* ★ 필터 한 줄 — [달 ▾] [맵 ▾] [☐ 일대일만](2026-12-23, 요청: "조회기간 · 유형 · 맵 라벨 없애기 · 접고펴기 없애기 / 기간은 지정 기능 제거 · 월은 드롭다운으로(26년 6월 형식) /
+        {/* ★ 필터 한 줄 — [달 ▾] [☐ 일대일만](2026-12-23, 요청: "조회기간 · 유형 · 맵 라벨 없애기 · 접고펴기 없애기 / 기간은 지정 기능 제거 · 월은 드롭다운으로(26년 6월 형식) /
             유형은 일대일만 체크박스 / 맵도 드롭다운으로 모든 대표맵(기본은 전체) / 세 필터를 모두 한 줄에 · 폭 부족시 줄바꿈" → 같은 날 "월 이전 다음은 제거" →
-            "? 없애고 | 도 없애줘 · 순서는 기간 맵 일대일만 체크박스").
+            "? 없애고 | 도 없애줘 · 순서는 기간 맵 일대일만 체크박스" → "맵선택 제거" — 맵 드롭다운(모든 대표맵)은 하루도 안 돼 걷었다).
             옛(~ 12-23): 라벨 "조회 기간" 아래 월별(‹ 달 › · 달력 · ? 설명) / 지정(날짜 범위) 두 줄 · 라디오 · 유형 탭 전체 | 1:1 · 맵 탭 빨무 · 헌터 · 투혼 · 폰은 [필터 ⌄]로 맵 · 유저를 접었다. */}
         <div className="scr-stats-filter">
           <Select size="sm" className="scr-stats-pick" value={month} options={monthOpts} onChange={setPeriod} roomyWidth={176} />
-          <Select size="sm" className="scr-stats-pick" value={map} options={mapOpts} onChange={setMap} placeholder="맵" roomyWidth={220} />
           <label className="scr-checkbox-field">
             <input type="checkbox" checked={kind === "1"} onChange={(e) => setKind(e.target.checked ? "1" : "all")} />
             <span>일대일만</span>

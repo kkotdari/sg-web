@@ -989,7 +989,7 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
 
 .scr-v2-toolbar-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .scr-v2-toolbar-month { flex: none; }
-/* ★ 통계 필터 한 줄(ClanStatsScreen · 2026-12-23, 요청: "세 필터를 모두 한 줄에 · 폭 부족시 줄바꿈" → "? 없애고 | 도 없애줘 · 순서는 기간 맵 일대일만 체크박스") — [달 ▾] [맵 ▾] [☐ 일대일만].
+/* ★ 통계 필터 한 줄(ClanStatsScreen · 2026-12-23, 요청: "세 필터를 모두 한 줄에 · 폭 부족시 줄바꿈" → "? 없애고 | 도 없애줘 · 맵선택 제거") — [달 ▾] [☐ 일대일만].
    옛(2026-11-14 ~ 12-23): 기간 두 줄 · 라디오(.scr-stats-period-*) · 유형 · 맵 라벨 탭 줄(.scr-stats-tab-line) · 폰 [필터] 접기(.scr-stats-fold-*). */
 .scr-stats-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
 .scr-stats-filter .scr-checkbox-field { flex: none; gap: 6px; min-height: var(--field-h-sm); font-size: var(--fs-caption); font-weight: 600; color: var(--text); white-space: nowrap; }
