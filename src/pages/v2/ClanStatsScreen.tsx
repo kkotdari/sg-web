@@ -275,6 +275,8 @@ export default function ClanStatsScreen() {
 
   interface StatsView {
     key: string;
+    /** 이 자료를 물은 유형(전체 · 1:1) — 지금 고른 것과 다르면 안 보인다(아래 view ★). */
+    kind: typeof kind;
     memberIds: string[];
     stats: Record<string, MemberStatsEntry>;
     /** 달별 변화("YYYY-MM" → 회원 → 줄) — 응답 trend 를 회원별로 펼친 것. */
@@ -285,7 +287,10 @@ export default function ClanStatsScreen() {
     /** 실제 경기 수(응답 clanGames · 2026-12-23) — clan.overall.plays 는 사람이 뛴 횟수라 몇 배 크다. */
     clanGames: number;
   }
-  const [view, setView] = useState<StatsView | null>(null);
+  const [loaded, setView] = useState<StatsView | null>(null);
+  /* ★ '일대일만'을 켜고 끄면 바로 로딩부터(2026-12-23, 요청: "일대일만과 전체 전환할때 로딩후 데이터가 나오면 좋겠어 · 현재 데이터로 표시되서 한번 바뀜") —
+     유형마다 칸이 달라(WPA/티어 ↔ 랭크P) 옛 자료가 새 칸으로 한 번 그려졌다가 바뀌었다. 달 · 맵을 바꿀 때는 칸이 같아 옛 표를 흐리게 둔 채 기다린다(refreshing). */
+  const view = loaded?.kind === kind ? loaded : null;
   const [error, setError] = useState("");
   const firstLoad = view === null;
   const refreshing = view !== null && view.key !== debouncedSignature;
@@ -294,6 +299,7 @@ export default function ClanStatsScreen() {
     const memberIds = debouncedQuery.memberIds ? debouncedQuery.memberIds.split(",") : [];
     const blank = {
       key: debouncedSignature,
+      kind: debouncedQuery.kind,
       memberIds,
     };
     const qRange = monthInputToRange(debouncedQuery.month);
