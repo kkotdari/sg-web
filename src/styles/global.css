@@ -3925,6 +3925,8 @@ html.scr-light-theme .scr-rivalry-overlay { background: rgba(244, 246, 250, 0.62
 .scr-feed-row-cols > .scr-feed-row-vs { align-self: center; }
 /* 로스터 글자: 닉네임 한 단 작게(body → caption) · vs 한 단 크게(11 → micro)(2026-10-20 요청) — PC 표 · 폰 줄 둘 다. */
 .scr-feed-row-cols .scr-feed-row-col-names .scr-feed-row-em { font-size: var(--fs-caption); }
+/* 찾은 유저(GameRow GameNameHits · 2026-12-24, 요청: "유저 검색시 유저닉네임 뒤에 하이라이트") — 바탕만 이름 밖으로 2px(여백을 음수로 되돌려 자리는 그대로). */
+.scr-feed-row-person > .scr-feed-row-em.is-hit { background: var(--highlight-bg); color: var(--bar-text); border-radius: 3px; padding: 0 2px; margin: 0 -2px; }
 .scr-feed-row-cols > .scr-feed-row-vs { font-size: var(--fs-micro); }
 /* ★ 승리 확률(GameRow winP · 2026-11-17, 요청: "승패 위에다가 예측 승리확률 · 너무 튀지않게 예쁘게 깔끔하게" → 되요청: "%없어도 다 알아볼듯 · 예상(아주 작게) /
    51 : 49(작게) · 이렇게 두줄로" → "승리확률 로 변경 작게" → "숫자는 승 vs 패와 n n 이 줄이 맞게" → "승리확률 글자를 더 줄여서 두 수 사이에 넣고 두 수도 작게") —

@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ChartLine } from "lucide-react";
 import { cachedReplayMap } from "scplay";
 import { isMeleeGame, resolveSlotName } from "./GameResultSides";
 import { cleanMapName } from "../../utils/mapName";
 import { cx } from "../../utils/format";
+import { memberMatchesTerm, normalizeSearchText } from "../../utils/memberSearch";
 import { useLongPress } from "../../hooks/useLongPress";
 import { isSecretGame } from "../../utils/gameAccess";
 import { api } from "../../api/client";
@@ -98,6 +99,10 @@ export const sumFontK = (s: number, s1: number, s2: number): number =>
 export const WIN_ANGEL_PCT = 5;
 export const winAngel = (p: number): boolean => Math.abs(Math.round(p * 100) - 50) <= WIN_ANGEL_PCT;
 
+/** ★ 찾은 유저 하이라이트(2026-12-24, 요청: "게임목록에서 유저 검색시 유저닉네임 뒤에 하이라이트 주기") — 게임 목록(GameListPage)이 검색폼의 선수 이름(정규화한 낱말)을 여기로 내리고,
+ *  걸린 선수 닉네임 뒤에 바탕을 깐다. 맞춤 자는 서버 검색과 같다(닉네임 · 배틀태그 · 게임 아이디에 그 낱말이 든다). 이 목록 밖(리그 · 관리 …)은 빈 값이라 그대로다. */
+export const GameNameHits = createContext<readonly string[]>([]);
+
 export function GameRowNames({ game, memberOf, mobile, playable, nameMask, winP }: {
   game: GameResult;
   /** 1팀 승리 확률(0~1 · 게임 목록만 준다 · 목록 응답의 winProb) — 두 편 줄의 승패 배지 위에 '예상' 줄로 선다. */
@@ -109,16 +114,26 @@ export function GameRowNames({ game, memberOf, mobile, playable, nameMask, winP 
   /** 보이는 이름만 바꾸는 손 — 손님 모드의 가명(guestAliasOf · Player1…). 자료는 그대로다. */
   nameMask?: (name: string, slot: GameResultSlot) => string;
 }) {
+  const hits = useContext(GameNameHits);
+  const isHit = (s: GameResultSlot, name: string): boolean => {
+    if (hits.length === 0) return false;
+    const m = memberOf(s.memberId);
+    const texts = [name, s.rawName ?? ""].map(normalizeSearchText);
+    return hits.some((t) => texts.some((x) => x.includes(t)) || (!!m && memberMatchesTerm(m, t)));
+  };
   const nameOf = (s: GameResultSlot, all: GameResultSlot[]): string =>
     (nameMask ? nameMask(resolveSlotName(s, all, memberOf), s) : resolveSlotName(s, all, memberOf));
   /** 선수 하나 — **왼쪽 종족 글자 배지** + 이름(2026-10-24, 요청: "게임 목록과 그걸 쓰는 화면들(데이터 관리 · 게임 연결 …)에 각 선수 왼쪽 종족 배지") ·
    *  이 한 벌(GameRowNames)을 게임 목록 · PC 표 · 운영자 재분석 · 삭제된 경기 · 외부 공유 · 리그 세트가 다 쓴다. 배지는 안 줄고 이름만 잘린다(global.css .scr-feed-row-person). */
-  const person = (s: GameResultSlot, all: GameResultSlot[], key: string): ReactNode => (
-    <span className="scr-feed-row-person" key={key}>
-      <RaceBadge race={s.race} size={13} circleLetter className="scr-feed-row-race" />
-      <span className="scr-feed-row-em">{nameOf(s, all)}</span>
-    </span>
-  );
+  const person = (s: GameResultSlot, all: GameResultSlot[], key: string): ReactNode => {
+    const name = nameOf(s, all);
+    return (
+      <span className="scr-feed-row-person" key={key}>
+        <RaceBadge race={s.race} size={13} circleLetter className="scr-feed-row-race" />
+        <span className={cx("scr-feed-row-em", isHit(s, name) && "is-hit")}>{name}</span>
+      </span>
+    );
+  };
   if (isSecretGame(game)) {
     return (
       <span className="scr-feed-row-names">

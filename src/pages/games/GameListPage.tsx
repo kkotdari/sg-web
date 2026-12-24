@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LoadingMark } from "../../components/common/Feedback";
 import SearchFilterBar from "../../components/common/SearchFilterBar";
 import { SelectionBar } from "../../components/common/Selection";
-import { activeMemberSearchTerms } from "../../utils/memberSearch";
+import { activeMemberSearchTerms, normalizeSearchText } from "../../utils/memberSearch";
 import { decodeGameSearch, encodeGameSearch, formToServer, gameSuggestions } from "../../utils/gameSearch";
 import GameSearchForm from "./GameSearchForm";
 import ShortsStrip from "./shorts/ShortsStrip";
@@ -14,6 +14,7 @@ import type { Selection } from "../../hooks/useSelection";
 import { takeListScroll } from "../../utils/route";
 import type { Member } from "../../types";
 import { GameTableHead } from "./GameTable";
+import { GameNameHits } from "./GameRow";
 import { cx } from "../../utils/format";
 import { FeedRow, rowPropsOf, useRowClock, type RowAct, type RowView } from "../feed/FeedRow";
 import { useFeedData } from "../feed/feed";
@@ -126,6 +127,9 @@ export default memo(function GameListPage({
   /* ★★ 게임 목록은 검색폼(GameSearchForm · 2026-10-20) — 조건은 주소 f= (JSON). */
   const [formRaw, setFormRaw] = useUrlState("f");
   const gameForm = useMemo(() => decodeGameSearch(formRaw), [formRaw]);
+  /* 찾은 유저 하이라이트(GameRow GameNameHits ★) — 선수 칸 + '한 사람 조건'의 이름. */
+  const nameHits = useMemo(() => [...gameForm.players, ...gameForm.links.map((l) => l.name)]
+    .map((x) => normalizeSearchText(x).trim()).filter(Boolean), [gameForm]);
   /* ★ 게임 목록은 **50개씩 무한 스크롤 · 전체 개수는 첫 쪽에서**(2026-10-23, 요청: "게임 목록 검색을 100개 무한스크롤로 복귀하고 대신 전체 개수는 가져오기" →
      "100개도 많은듯 50개씩" · 한때 2026-10-22 한 번에 다 받기). 상세에서 뒤로 온 칸이면 적어 둔 스크롤 y(route.ts takeListScroll — 읽는 즉시 칸에서 지운다) —
      새로 받아 그려 보고 페이지가 y 까지 내려갈 만큼 길어질 때까지 더 받은 뒤 y 로(더 받을 게 없으면 끝까지), 그 밖의 목록은 바로 y 로. */
@@ -355,10 +359,10 @@ export default memo(function GameListPage({
         {filtered.length === 0 ? (
           <div className="scr-empty">{serverBusy ? "찾는 중…" : "결과가 없어요"}</div>
         ) : (
-          filtered.map((item) => {
+          <GameNameHits.Provider value={nameHits}>{filtered.map((item) => {
             const { key, ...p } = rowPropsOf(item, { selecting: !!selection, canPick, picked: pickedSet ?? null });
             return <FeedRow key={key} {...p} minute={minute} view={view} act={act} />;
-          })
+          })}</GameNameHits.Provider>
         )}
         {serverGames?.cursor && (
           <div ref={moreRef} className="scr-feed-more-sentinel">
