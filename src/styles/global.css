@@ -1064,7 +1064,7 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
 /* ★ 통계 요약존(2026-12-24 · StatSummary) — 옅은 바탕 한 상자에 짧은 문장 한 문단. */
 .scr-stat-sum { grid-area: sum; justify-self: start; box-sizing: border-box; max-width: 100%; min-width: 0; margin: 0 0 2px; padding: 7px 12px; border-radius: 10px;
   font-size: var(--fs-caption); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-.scr-stat-sum b { font-weight: 700; }
+.scr-stat-sum b { font-weight: 600; }   /* 옛: 700 — 2026-12-24, 요청: "굵기 감소시키고 누군지도 굵게 해야지"(이름 토막은 서버가 strong 으로 준다) */
 /* 좋고 나쁨의 색은 안 칠한다 — 굵기만(2026-12-24, 요청: "색깔 제거" · 옛: up 초록 var(--win) · dn 붉은색 var(--loss)). */
 /* 기다리는 자리 — 안 보이는 예시 문장을 흘려 줄 수 · 폭이 실제와 같고, 글줄마다 막대가 깔린다(2026-12-24, 지적: "스켈레톤이 너무 이상해 로딩된후 모양과 크기가 비슷해야지" · 옛: 200px 막대 하나). */
 .scr-stat-sum-wait { color: transparent; user-select: none; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone;
