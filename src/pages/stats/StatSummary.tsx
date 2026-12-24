@@ -1,23 +1,20 @@
 import type { StatSummaryData } from "./summaryCalc";
 
-/** ★ 통계 요약존(2026-12-24 · 고르는 문턱은 summaryCalc ★) — 제목 바로 아래 · 필터 위. 짧은 토막을 이어 흘린다:
- *  "12월 132게임 · 주로 4:4 빨무 / 실력 A +0.25인분 B −… / APM … / 승률 …"(요청: "너무 길어 1/4정도로 분량을 줄여줘" — 특별한 것이 없는 항목은 없다).
- *  아이콘은 쓰지 않는다(같은 날, 요청: "아이콘 사용 지양").
- *  data 가 null 이면 첫 자료를 기다리는 자리. */
+/** ★ 통계 요약존(2026-12-24 · 고르는 문턱은 summaryCalc ★) — 제목 바로 아래 · 필터 위. 짧은 문장 넷까지를 한 문단으로 잇는다:
+ *  "12월은 132게임, 주로 빨무에서 4:4 경기를 했어요. 실력은 A님이 0.25인분 올랐어요. APM은 B님이 40 늘었어요. 승률은 C님이 28%로 낮아요."
+ *  (요청: "너무 길어 1/4정도로 분량을 줄여줘" · "내용을 줄이고 문장으로 표현은 해야지" · "아이콘 사용 지양"). data 가 null 이면 첫 자료를 기다리는 자리. */
 export default function StatSummary({ month, solo, data }: { month: string; solo: boolean; data: StatSummaryData | null }) {
-  const main = data ? [solo ? null : data.format, data.map].filter(Boolean).join(" ") : "";
+  if (!data) return <p className="scr-stat-sum" aria-busy="true"><span className="scr-stat-sum-wait" aria-hidden /></p>;
+  const mon = `${Number(month.slice(5, 7))}월`;
+  if (data.games === 0) return <p className="scr-stat-sum"><b>{mon}</b>은 아직 경기가 없어요.</p>;
+  const format = solo ? null : data.format;
+  const main = data.map || format ? `주로 ${data.map ? `${data.map}에서 ` : ""}${format ? `${format} 경기를 ` : ""}했어요` : null;
   return (
-    <section className="scr-stat-sum" aria-label="이 달 요약" aria-busy={!data}>
-      <span className="scr-stat-sum-item">
-        <b>{Number(month.slice(5, 7))}월</b>
-        {!data ? <span className="scr-stat-sum-wait" aria-hidden /> : data.games === 0 ? "아직 경기가 없어요" : `${data.games.toLocaleString()}게임${main ? ` · 주로 ${main}` : ""}`}
-      </span>
-      {data?.notes.map((n) => (
-        <span key={n.key} className="scr-stat-sum-item">
-          <span className="scr-stat-sum-key">{n.key}</span>
-          {n.people.map((p) => <span key={p.id} className="scr-stat-sum-who">{p.name} <b className={p.dir === "up" ? "is-up" : "is-dn"}>{p.note}</b></span>)}
-        </span>
+    <p className="scr-stat-sum">
+      <b>{mon}</b>은 {main ? `${data.games.toLocaleString()}게임, ${main}.` : `${data.games.toLocaleString()}게임을 했어요.`}
+      {data.notes.map((n) => (
+        <span key={n.key}> {n.key}은 {n.name}님이 <b className={n.dir === "up" ? "is-up" : "is-dn"}>{n.text}</b>.</span>
       ))}
-    </section>
+    </p>
   );
 }

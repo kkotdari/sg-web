@@ -1061,16 +1061,13 @@ html:not(.scr-light-theme) .scr-app-hasbg .scr-header {
 /* ★ 통계 머리 두 줄(2026-11-13, 요청: "팀 구성하기는 통계 타이틀 옆 오른쪽 · 필터는 타이틀에서 한 줄 아래로") — 제목 줄(제목 · 팀 구성하기 오른끝) / 필터 한 줄(.scr-stats-filter). */
 .scr-stats-screen-v2 > .scr-v2-toolbar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "sum" "filter"; row-gap: 8px; }
 .scr-stats-screen-v2 > .scr-v2-toolbar > .scr-stats-filter { grid-area: filter; }
-/* ★ 통계 요약존(2026-12-24 · StatSummary) — 옅은 바탕 한 상자에 짧은 토막을 흘린다(PC 는 대개 한 줄 · 폰은 항목마다 한 줄쯤). */
-.scr-stat-sum { grid-area: sum; justify-self: start; box-sizing: border-box; max-width: 100%; min-width: 0; margin-bottom: 2px; padding: 7px 12px; border-radius: 10px;
-  display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: var(--fs-caption); line-height: 1.5; color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-.scr-stat-sum-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
-.scr-stat-sum-key { color: var(--text-dim); }
-.scr-stat-sum b { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* ★ 통계 요약존(2026-12-24 · StatSummary) — 옅은 바탕 한 상자에 짧은 문장 한 문단. */
+.scr-stat-sum { grid-area: sum; justify-self: start; box-sizing: border-box; max-width: 100%; min-width: 0; margin: 0 0 2px; padding: 7px 12px; border-radius: 10px;
+  font-size: var(--fs-caption); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.scr-stat-sum b { font-weight: 700; }
 .scr-stat-sum b.is-up { color: var(--win); }
 .scr-stat-sum b.is-dn { color: var(--loss); }
-.scr-stat-sum-who { overflow-wrap: anywhere; }
-.scr-stat-sum-wait { width: 160px; height: 0.8em; border-radius: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.scr-stat-sum-wait { display: inline-block; vertical-align: middle; width: 200px; height: 0.8em; border-radius: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); }
 /* PC — 필터 줄과 유저 검색 사이는 화면의 줄 틈 10px 만(폰 8 과 비슷하게 · 2026-12-23, 지적: "필터 첫줄 아래 패딩이 너무 큰데") — 모든 화면 공통 머리의 아래 여백 28 은 머리와 본문 사이 몫인데, 여기선 검색칸이 필터의 이어지는 줄이다. */
 @media (min-width: 961px) { .scr-stats-screen-v2 > .scr-v2-toolbar { padding-bottom: 0; } }
 
