@@ -515,7 +515,7 @@ export default function ClanStatsScreen() {
             "? 없애고 | 도 없애줘 · 순서는 기간 맵 일대일만 체크박스" → "맵선택 제거" — 맵 드롭다운(모든 대표맵)은 하루도 안 돼 걷었다).
             옛(~ 12-23): 라벨 "조회 기간" 아래 월별(‹ 달 › · 달력 · ? 설명) / 지정(날짜 범위) 두 줄 · 라디오 · 유형 탭 전체 | 1:1 · 맵 탭 빨무 · 헌터 · 투혼 · 폰은 [필터 ⌄]로 맵 · 유저를 접었다. */}
         <div className="scr-stats-filter">
-          <Select size="sm" className="scr-stats-pick" value={month} options={monthOpts} onChange={setPeriod} roomyWidth={176} />
+          <Select size="sm" className="scr-stats-pick" value={month} options={monthOpts} onChange={setPeriod} roomyWidth={150} />
           <label className="scr-checkbox-field">
             <input type="checkbox" checked={kind === "1"} onChange={(e) => setKind(e.target.checked ? "1" : "all")} />
             <span>일대일만</span>

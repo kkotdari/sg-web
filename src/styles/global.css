@@ -1475,7 +1475,7 @@ html.scr-page-bg.scr-page-bg-light.scr-light-theme .scr-main::before {
 }
 .scr-pv-opt {
   display: block; width: 100%; text-align: left; background: transparent; border: none;
-  border-radius: 0; color: var(--text); padding: 7px 10px; font-size: var(--fs-body); font-family: var(--font-ui);
+  border-radius: 0; color: var(--text); padding: 7px 10px; font-size: var(--fs-caption); font-family: var(--font-ui);
   cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box;
 }
 .scr-pv-opt:focus { outline: none; }
@@ -1777,7 +1777,7 @@ html.scr-page-bg.scr-page-bg-light.scr-light-theme .scr-main::before {
 .scr-select-drop {
   max-height: 220px; overflow-y: auto; overscroll-behavior: none; touch-action: manipulation; z-index: 210;
 }
-.scr-select-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-family: var(--font-ui); font-size: var(--fs-body); cursor: pointer; border-radius: 0; }
+.scr-select-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-family: var(--font-ui); font-size: var(--fs-caption); cursor: pointer; border-radius: 0; }
 .scr-select-opt-kind { color: var(--muted); font-weight: 600; }
 .scr-select-opt-kind + .scr-select-opt:not(.scr-select-opt-kind) { border-top: 1px solid var(--line-soft); }
 .scr-select-opt-kind svg { flex: none; width: 20px; }
@@ -2854,7 +2854,7 @@ html.scr-light-theme .scr-drawer { border-left-color: rgba(0,0,0,0.12); border-t
   min-height: var(--field-h); box-sizing: border-box;
   transition: border-color .12s;
 }
-.scr-cselect-sm .scr-cselect-trigger { padding: 6px 8px; font-size: var(--fs-body); min-height: var(--field-h-sm); }
+.scr-cselect-sm .scr-cselect-trigger { padding: 6px 8px; font-size: var(--fs-caption); min-height: var(--field-h-sm); }
 .scr-cselect-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (hover: hover) {
   .scr-cselect-trigger:hover { border-color: rgba(var(--lighting-rgb), 0.55); box-shadow: var(--lighting-hover-glow); }
@@ -2875,9 +2875,9 @@ html.scr-light-theme .scr-drawer { border-left-color: rgba(0,0,0,0.12); border-t
   max-height: 240px; overflow-y: auto; overscroll-behavior: none; touch-action: manipulation;
 }
 .scr-cselect-opt { white-space: nowrap; }
-/* ★ 넉넉한 목록(Select roomyWidth · 2026-12-23, 요청: "스크롤로 유연하고 시원스럽게") — 줄 높이 44 · 아홉 줄 반이 보이고(반쯤 잘린 끝줄이 더 있다는 것을 알린다) 나머지는 굴려서. */
-.scr-cselect-drop.scr-cselect-roomy { max-height: 418px; }
-.scr-cselect-drop.scr-cselect-roomy .scr-cselect-opt { min-height: 44px; padding: 0 14px; }
+/* ★ 넉넉한 목록(Select roomyWidth · 2026-12-23, 요청: "스크롤로 유연하고 시원스럽게") — 줄 높이 38(옛 44 · 2026-12-24 글자를 줄이며) · 아홉 줄 반이 보이고(반쯤 잘린 끝줄이 더 있다는 것을 알린다) 나머지는 굴려서. */
+.scr-cselect-drop.scr-cselect-roomy { max-height: 361px; }
+.scr-cselect-drop.scr-cselect-roomy .scr-cselect-opt { min-height: 38px; padding: 0 14px; }
 .scr-cselect-opt-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scr-chip-race .scr-cselect-trigger { background: rgba(0,0,0,0.35); border-color: transparent; padding: 6px 6px; font-size: var(--fs-caption); min-height: 0; }
 @media (hover: hover) { .scr-chip-race .scr-cselect-trigger:hover { border-color: transparent; } }
@@ -2886,10 +2886,12 @@ html.scr-light-theme .scr-drawer { border-left-color: rgba(0,0,0,0.12); border-t
 .scr-chip-race .scr-cselect-open .scr-cselect-caret { opacity: 0.6; }
 .scr-cselect-drop.scr-chip-race .scr-cselect-opt-selected { color: var(--text); font-weight: 700; }
 .scr-cselect-drop.scr-chip-race .scr-cselect-opt-selected svg { display: none; }
+/* ★ 고르는 목록의 글자는 어디서나 caption(14)(2026-12-24, 지적: "드롭다운들 글자가 너무 크지 않아?") — 이 목록 · 회원 고르기(.scr-select-opt) · @ 태그(.scr-pv-opt) · 작은 단추(.scr-cselect-sm).
+   옛: body(16) — 닫힌 단추(14)보다 목록이 컸다. */
 .scr-cselect-opt {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   background: transparent; border: none; border-radius: 0; color: var(--text);
-  padding: 8px 9px; font-size: var(--fs-body); font-family: var(--font-ui); cursor: pointer; text-align: left;
+  padding: 8px 9px; font-size: var(--fs-caption); font-family: var(--font-ui); cursor: pointer; text-align: left;
 }
 .scr-cselect-opt .scr-avatar { flex-shrink: 0; }
 .scr-cselect-opt-selected { font-weight: 700; }
