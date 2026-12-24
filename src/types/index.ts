@@ -484,6 +484,9 @@ export interface ClanCompVsEntry {
   draws: number;
 }
 
+/** 요약 문장의 토막(sg-api summary.py · 2026-12-24) — tone: up 좋음 · strong 굵게. */
+export interface SummaryPart { text: string; tone?: "up" | "strong" | null }
+
 export interface GameResultStatsResponse {
   members: MemberStatsEntry[];
   clan: MemberStatsEntry;
@@ -498,6 +501,8 @@ export interface GameResultStatsResponse {
   /** 달별 평균 줄 · 달별 경기 수(2026-10-25 · 평균 행의 변화 그래프) — trend 와 같은 열쇠. */
   trendClan?: Record<string, MemberStatsEntry> | null;
   trendGames?: Record<string, number> | null;
+  /** 그 달 요약 문장들(통계 맨 위 요약존) — 한 달 조회에 trendMonths 를 줬을 때만. */
+  summary?: SummaryPart[][] | null;
 }
 
 /* 옛 "activity"(활동) 화면은 게임 · 게시판 두 화면이 됐다(2026-10-26, 요청: "활동 화면 제거 · 게임 게시판 두개의 메뉴로"). */

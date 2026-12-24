@@ -8,12 +8,11 @@ import { LoadingMark } from "../../components/common/Feedback";
 import ChipInput, { type ChipOpt } from "../../components/common/ChipInput";
 import { useUrlState } from "../../hooks/useUrlState";
 import Select, { type SelectOption } from "../../components/common/Select";
-import { currentMonthValue, fmt, monthInputToRange, serverMs, shiftMonthValue, yearMonthLabel } from "../../utils/date";
+import { currentMonthValue, fmt, monthInputToRange, serverMs, yearMonthLabel } from "../../utils/date";
 import { kindQuery, kindTabOf, monthOfPeriod } from "../stats/statQuery";
 import SnapButton from "../../components/common/SnapButton";
 import StatGrid, { WpaHelp, type StatSortKey, type StatVoteCtl } from "../stats/StatGrid";
 import StatSummary from "../stats/StatSummary";
-import { statSummary } from "../stats/summaryCalc";
 import { calcRowOf, combinedTier, statTrendMonths, TREND_MONTHS, wpaOf, type StatTrendData, type TrendEntry } from "../stats/StatTrend";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useAppStore } from "../../store/appStore";
@@ -23,7 +22,7 @@ import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { cx } from "../../utils/format";
 import { showToast } from "../../components/common/Toast";
 import StatsPoll from "../../components/stats/StatsPoll";
-import type { BaseRace, ClanBreakdownEntry, GameResultStatsResponse, Member, MemberStats, MemberStatsEntry } from "../../types";
+import type { BaseRace, GameResultStatsResponse, Member, MemberStats, MemberStatsEntry, SummaryPart } from "../../types";
 
 /* (걷음 2026-11-17, 요청: 정렬 줄 왼쪽 "정렬 · 여러 기준 · 종합 WPA/티어" 제거) 정렬 자 이름(sortLabel · 정렬 줄 "정렬: 전체 승률 › APM") — 고른 자는 표 머리 화살표가 보인다. */
 
@@ -194,8 +193,6 @@ export default function ClanStatsScreen() {
     key: string;
     /** 이 자료를 물은 유형(전체 · 1:1) — 표의 칸은 이것을 따른다(아래 shownKind ★). */
     kind: typeof kind;
-    /** 이 자료의 달 — 요약존은 고른 달이 아니라 지금 보이는 자료의 달을 말한다(표와 같게). */
-    month: string;
     memberIds: string[];
     stats: Record<string, MemberStatsEntry>;
     /** 달별 변화("YYYY-MM" → 회원 → 줄) — 응답 trend 를 회원별로 펼친 것. */
@@ -205,9 +202,8 @@ export default function ClanStatsScreen() {
     clan: MemberStatsEntry | null;
     /** 실제 경기 수(응답 clanGames · 2026-12-23) — clan.overall.plays 는 사람이 뛴 횟수라 몇 배 크다. */
     clanGames: number;
-    /** 많이 한 맵 · 편성(응답 clanMaps · clanFormats · 요약존). */
-    maps: ClanBreakdownEntry[];
-    formats: ClanBreakdownEntry[];
+    /** 요약 문장들(응답 summary · 서버 셈) — 옛 서버의 응답이거나 없으면 null(요약존을 안 그린다). */
+    summary: SummaryPart[][] | null;
   }
   const [view, setView] = useState<StatsView | null>(null);
   /* ★ '일대일만'을 켜고 끄면 새 자료가 올 때까지 **옛 표를 옛 칸 그대로** 둔다 — 달을 바꿀 때와 똑같이(로딩 표시만 얹힌다 · 흐리게 하지 않는다)(2026-12-23, 요청: "일대일만 온오프시 로딩중엔 기존 화면 보이게 · 흐리게 안하기 · 월 바꾸듯 똑같이") —
@@ -300,10 +296,8 @@ export default function ClanStatsScreen() {
     const blank = {
       key: debouncedSignature,
       kind: debouncedQuery.kind,
-      month: debouncedQuery.month,
       memberIds,
-      maps: [],
-      formats: [],
+      summary: null,
     };
     const qRange = monthInputToRange(debouncedQuery.month);
     if (memberIds.length === 0) { setView({ ...blank, stats: {}, clan: null, clanGames: 0, trend: null, trendClan: null }); return; }
@@ -336,7 +330,7 @@ export default function ClanStatsScreen() {
       const trendClan: Record<string, TrendEntry> = {};
       for (const [month, entry] of Object.entries(res.trendClan ?? {})) trendClan[month] = { ...entry, games: res.trendGames?.[month] ?? 0 };
       setView({
-        ...blank, stats: byId(res), clan: res.clan ?? null, clanGames: res.clanGames ?? 0, maps: res.clanMaps ?? [], formats: res.clanFormats ?? [],
+        ...blank, stats: byId(res), clan: res.clan ?? null, clanGames: res.clanGames ?? 0, summary: res.summary ?? null,
         trend: res.trend ? trendBy : null, trendClan: res.trendClan ? trendClan : null,
       });
     }).catch((e) => {
@@ -372,15 +366,6 @@ export default function ClanStatsScreen() {
     }
     return null;
   }, [showTier, view]);
-  /* ★ 요약존(2026-12-24 · summaryCalc ★) — 클랜 전체의 이야기라 유저 검색과 무관하다. */
-  const summary = useMemo(() => {
-    if (!view) return null;
-    const names = new Map(members.map((m) => [m.id, m.nickname]));
-    return statSummary({
-      solo: view.kind === "1", stats: view.stats, prev: view.trend?.[shiftMonthValue(view.month, -1)],
-      games: view.clanGames, formats: view.formats, maps: view.maps, nameOf: (id) => names.get(id),
-    });
-  }, [view, members]);
   const cards = useMemo(() => {
     const list = viewMembers.map((m) => {
       const entry = view?.stats[m.id];
@@ -509,7 +494,7 @@ export default function ClanStatsScreen() {
           {teamBuilderBtn}
         </div>
         {/* ★ 요약존 — 통계 맨 위(제목 바로 아래 · 필터 위)(2026-12-24, 요청: "통계 맨 위에 요약존을 만들어줘"). 못 불러왔으면 없앤다(아래 오류 줄이 말한다). */}
-        {!error && <StatSummary month={view?.month ?? month} solo={shownKind === "1"} data={summary} />}
+        {!error && (!view || view.summary) && <StatSummary lines={view?.summary ?? null} />}
         {/* ★ 필터 한 줄 — [달 ▾] [☐ 일대일만](2026-12-23, 요청: "조회기간 · 유형 · 맵 라벨 없애기 · 접고펴기 없애기 / 기간은 지정 기능 제거 · 월은 드롭다운으로(26년 6월 형식) /
             유형은 일대일만 체크박스 / 맵도 드롭다운으로 모든 대표맵(기본은 전체) / 세 필터를 모두 한 줄에 · 폭 부족시 줄바꿈" → 같은 날 "월 이전 다음은 제거" →
             "? 없애고 | 도 없애줘 · 순서는 기간 맵 일대일만 체크박스" → "맵선택 제거" — 맵 드롭다운(모든 대표맵)은 하루도 안 돼 걷었다).
