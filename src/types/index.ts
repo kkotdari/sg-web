@@ -484,8 +484,8 @@ export interface ClanCompVsEntry {
   draws: number;
 }
 
-/** 요약 문장의 토막(sg-api summary.py · 2026-12-24) — tone: up 좋음 · strong 굵게. */
-export interface SummaryPart { text: string; tone?: "up" | "strong" | null }
+/** 요약 문장의 토막(sg-api summary.py · 2026-12-24) — tone: up 좋음 · dn 나쁨 · strong 굵게. */
+export interface SummaryPart { text: string; tone?: "up" | "dn" | "strong" | null }
 
 export interface GameResultStatsResponse {
   members: MemberStatsEntry[];

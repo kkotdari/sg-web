@@ -494,7 +494,7 @@ export default function ClanStatsScreen() {
           {teamBuilderBtn}
         </div>
         {/* ★ 요약존 — 통계 맨 위(제목 바로 아래 · 필터 위)(2026-12-24, 요청: "통계 맨 위에 요약존을 만들어줘"). 못 불러왔으면 없앤다(아래 오류 줄이 말한다). */}
-        {!error && (!view || view.summary) && <StatSummary lines={view?.summary ?? null} />}
+        {!error && (!view || view.summary) && <StatSummary solo={shownKind === "1"} lines={view?.summary ?? null} />}
         {/* ★ 필터 한 줄 — [달 ▾] [☐ 일대일만](2026-12-23, 요청: "조회기간 · 유형 · 맵 라벨 없애기 · 접고펴기 없애기 / 기간은 지정 기능 제거 · 월은 드롭다운으로(26년 6월 형식) /
             유형은 일대일만 체크박스 / 맵도 드롭다운으로 모든 대표맵(기본은 전체) / 세 필터를 모두 한 줄에 · 폭 부족시 줄바꿈" → 같은 날 "월 이전 다음은 제거" →
             "? 없애고 | 도 없애줘 · 순서는 기간 맵 일대일만 체크박스" → "맵선택 제거" — 맵 드롭다운(모든 대표맵)은 하루도 안 돼 걷었다).
