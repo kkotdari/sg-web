@@ -3,7 +3,7 @@ import { cx } from "../../utils/format";
 import type { SummaryPart } from "../../types";
 
 /** 기다리는 자리의 예시 문장 — 서버 문장(sg-api summary.py)과 길이가 비슷하다. 이 기기에서 마지막으로 본 글자 수만큼 잘라 쓴다(월초처럼 한 문장뿐이면 한 줄). */
-const SAMPLE = "12월은 132게임, 주로 빨무에서 4:4 했어요. 1:1은 가나다라님이 승률 80%로 높았어요. 팀전은 가나다라·마바사님 조합이 승률 78%로 높았고, 아자차카·타파하님 조합은 22%로 낮았어요. APM은 가나다라님이 40 늘었고, 타파하님은 30 줄었어요.";
+const SAMPLE = "12월은 132게임, 주로 빨무에서 4:4 했어요. 1:1은 가나다라가 승률 80%로 높았어요. 팀전은 가나다라·마바사 조합이 승률 78%로 높았고, 아자차카·타파하 조합은 22%로 낮았어요. APM은 가나다라가 40 늘었고, 타파하는 30 줄었어요.";
 const LEN_KEY = "stats.sumLen";
 function lastLen(solo: boolean): number {
   try { const n = Number(localStorage.getItem(`${LEN_KEY}.${solo ? "1" : "all"}`)); if (n > 0) return n; } catch { /* 처음 길이로 */ }
