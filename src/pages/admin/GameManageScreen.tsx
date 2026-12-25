@@ -10,7 +10,7 @@ import { GameTableHead, GameTableRow } from "../games/GameTable";
 import WpaDetailModal from "../../modals/WpaDetailModal";
 import UnhideRequestsModal from "../../modals/UnhideRequestsModal";
 import ReplayBatchButton from "../../components/common/ReplayBatchButton";
-import DayRangePicker from "../../components/common/DayRangePicker";
+import DayRangeField from "../../components/common/DayRangeField";
 import { gamePlayable } from "../../utils/gamePlayable";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { api } from "../../api/client";
@@ -19,7 +19,7 @@ import { showAlert } from "../../components/common/AlertDialog";
 import { showToast } from "../../components/common/Toast";
 import { useLockBodyScroll } from "../../utils/bodyScrollLock";
 import { cx } from "../../utils/format";
-import { formatAgo, todayStr } from "../../utils/date";
+import { formatAgo } from "../../utils/date";
 import type { GameDataFlags, GameManageHasKey, GameManagePage, GameManageQuery, GameResult } from "../../types";
 
 /* ★★ 게임관리 화면(2026-11-20, 요청: "게임 데이터 관리 → 제어판이 아닌 게임관리 별도 화면으로 분리 · 컬럼에 숨김 삭제 등도 추가" ·
@@ -376,14 +376,10 @@ export default function GameManageScreen() {
         <div className="scr-gman-frow">
           <span className="scr-gman-flabel">기간</span>
           {/* 통계와 같은 기간 고르기(DayRangePicker · react-day-picker · 2026-11-21, 요청: "기간 필터 공통 기간 선택 모듈 사용 · 통계에서 쓰는 거") — 한 달력에서 시작 · 끝 ·
-              프리셋 오늘 · 어제 · 일주일 · 전체. 옛: 시작 ~ 끝 두 칸(input type=date). */}
+              프리셋 오늘 · 어제 · 일주일 · 전체. 옛: 시작 ~ 끝 두 칸(input type=date).
+              ★ 시작일 · 종료일을 바로 쓰는 칸과 한 벌로(2026-12-25 요청 · DayRangeField). */}
           <div className="scr-gman-opts scr-gman-period">
-            <DayRangePicker
-              from={draft.from || draft.to || todayStr()} to={draft.to || draft.from || todayStr()} max={todayStr()}
-              all={!draft.from && !draft.to}
-              onChange={(a, b) => patch({ from: a, to: b })}
-              onAll={() => patch({ from: "", to: "" })}
-            />
+            <DayRangeField from={draft.from} to={draft.to} onChange={(a, b) => patch({ from: a, to: b })} />
           </div>
         </div>
         <CheckRow label="종류" items={KINDS} value={draft.kinds} onChange={(v) => patch({ kinds: v })} />

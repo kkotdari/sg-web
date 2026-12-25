@@ -26,6 +26,8 @@ interface DayRangePickerProps {
   all?: boolean;
   /** 프리셋 [전체](2026-11-16, 요청: "오늘 어제 일주일 전체 네 개로") — 없으면 [전체]를 안 그린다. */
   onAll?: () => void;
+  /** 단추를 달력 아이콘만으로(글자 없이) — 시작일 · 종료일 입력칸과 한 벌로 설 때(DayRangeField · 2026-12-25). */
+  iconOnly?: boolean;
   className?: string;
 }
 
@@ -48,7 +50,11 @@ const PRESETS: { key: string; text: string; range: (today: string) => [string, s
   { key: "week", text: "일주일", range: (t) => [addDays(t, -6), t] },
 ];
 
-export default function DayRangePicker({ from, to, max, onChange, all = false, onAll, className }: DayRangePickerProps) {
+/** ★ 처음(2026-12-25, 요청: "거기 달력에 처음부터(20260701 선택하는 기능을 추가해줘 그럼 종료일만 선택하면 되는거야") — 시작이 이 날로 정해지고 창은 열린 채 · 끝 날만 누르면 닫힌다.
+ *  한 번 더 누르면 풀린다. 이 날 앞은 그동안 못 고른다. */
+export const FIRST_DAY = "2026-07-01";
+
+export default function DayRangePicker({ from, to, max, onChange, all = false, onAll, iconOnly = false, className }: DayRangePickerProps) {
   const [open, setOpen] = useState(false);
   /** 첫 칸(연 동안만) — 다음 칸이 다른 끝이다. */
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -84,6 +90,7 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
       const t = e.target as Node;
       if (ref.current?.contains(t) || popRef.current?.contains(t)) return;
       setOpen(false);
+      if (t instanceof Element && t.closest(".scr-drf") === ref.current?.closest(".scr-drf") && t.closest(".scr-drf")) return;   // 짝 입력칸은 그대로 눌린다(DayRangeField)
       e.preventDefault();
       e.stopPropagation();
       const swallow = (ev: Event) => {
@@ -105,6 +112,8 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
     onChange(lo, hi);
     setOpen(false);
   };
+  const fromFirst = anchor === FIRST_DAY;
+  const toggleFirst = (): void => { setAnchor(fromFirst ? null : FIRST_DAY); setHover(null); setView("days"); };
   const pick = (d: Date | undefined): void => {
     if (!d) return;
     const v = toStr(d);
@@ -131,19 +140,19 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
   };
   const yearsEnd = Math.min(maxY, viewYear + ((maxY - viewYear) % 12));   // 해 격자 열두 칸의 끝(지금 해가 들도록 · 오늘 해 기준 12 칸씩)
   const years = Array.from({ length: 12 }, (_, i) => yearsEnd - 11 + i);
-  const presetOn = (p: (typeof PRESETS)[number]) => { const [a, b] = p.range(max); return !all && a === from && b === to; };
+  const presetOn = (p: (typeof PRESETS)[number]) => { const [a, b] = p.range(max); return !all && !fromFirst && a === from && b === to; };
 
   return (
     <div className={cx("scr-month-cal scr-drp", className)} ref={ref}>
       <button
         type="button"
-        className={cx("scr-month-cal-trigger scr-compact-rect-btn is-secondary scr-drp-trigger", open && "scr-month-cal-open")}
+        className={cx("scr-month-cal-trigger scr-compact-rect-btn is-secondary scr-drp-trigger", iconOnly && "is-icon", open && "scr-month-cal-open")}
         onClick={() => setOpen((v) => !v)}
-        aria-haspopup="dialog" aria-expanded={open}
+        aria-haspopup="dialog" aria-expanded={open} aria-label={iconOnly ? "달력에서 기간 고르기" : undefined}
         title="시작 · 끝 날짜 사이(끝 날 포함) 판만 · 하루는 정오부터 다음 날 정오 전까지"
       >
         <CalendarDays size={14} aria-hidden />
-        <span className="scr-drp-text">{all ? "전체 기간" : label(from, to)}</span>
+        {!iconOnly && <span className="scr-drp-text">{all ? "전체 기간" : label(from, to)}</span>}
       </button>
       {open && createPortal(
         <div className="scr-month-cal-pop scr-drp-pop" ref={popRef} role="dialog" aria-label="날짜 고르기">
@@ -160,13 +169,16 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
             ))}
             {onAll && (
               <button
-                type="button" className={cx("scr-compact-rect-btn scr-drp-preset", !all && "is-off")}
+                type="button" className={cx("scr-compact-rect-btn scr-drp-preset", (!all || fromFirst) && "is-off")}
                 onClick={() => { onAll(); setOpen(false); }}
               >
                 전체
               </button>
             )}
           </div>
+          <button type="button" className={cx("scr-compact-rect-btn scr-drp-preset scr-drp-first", !fromFirst && "is-off")} aria-pressed={fromFirst} onClick={toggleFirst}>
+            처음부터 · {FIRST_DAY.replace(/-/g, ".")}
+          </button>
           {view === "months" && (
             <div className="scr-drp-grid-wrap">
               <div className="scr-month-cal-head">
@@ -221,7 +233,7 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
             month={month}
             onMonthChange={setMonth}
             endMonth={maxDate}
-            disabled={{ after: maxDate }}
+            disabled={fromFirst ? [{ before: toDate(FIRST_DAY) }, { after: maxDate }] : { after: maxDate }}
             modifiers={anchor !== null && shown ? { picking: shown } : undefined}
             modifiersClassNames={{ picking: "is-picking" }}
             formatters={{ formatCaption: (d) => `${d.getFullYear()}년 ${d.getMonth() + 1}월` }}
@@ -230,7 +242,7 @@ export default function DayRangePicker({ from, to, max, onChange, all = false, o
               MonthCaption: Caption,
             }}
           />}
-          <p className="scr-month-cal-hint">{view === "years" ? "해를 선택" : view === "months" ? "달을 선택" : anchor === null ? "시작과 끝 날을 선택" : "끝 날을 선택 · 같은 날을 한 번 더 누르면 하루"}</p>
+          <p className="scr-month-cal-hint">{view === "years" ? "해를 선택" : view === "months" ? "달을 선택" : fromFirst ? "끝 날을 선택" : anchor === null ? "시작과 끝 날을 선택" : "끝 날을 선택 · 같은 날을 한 번 더 누르면 하루"}</p>
         </div>,
         document.body,
       )}
