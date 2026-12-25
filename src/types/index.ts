@@ -484,6 +484,18 @@ export interface ClanCompVsEntry {
   draws: number;
 }
 
+/** 팀 구성하기의 인분(sg-api TeamBuildTier · 2026-12-25) — month = 그 값이 나온 달("YYYY-MM") · "all" 전체 기간. */
+export interface TeamBuildTier { inbun: number; tier: number | null; plays: number; month: string }
+export interface TeamBuildEntry {
+  memberId: string;
+  /** 가장 많이 한 종족 · 그다음 종족. */
+  race: BaseRace | null;
+  alt: { race: BaseRace; plays: number; winRate: number } | null;
+  /** 종합 인분 · 종족별 인분. */
+  pick: TeamBuildTier | null;
+  byRace: Partial<Record<string, TeamBuildTier>>;
+}
+
 /** 요약 문장의 토막(sg-api summary.py · 2026-12-24) — tone: up 좋음 · dn 나쁨 · strong 굵게. */
 export interface SummaryPart { text: string; tone?: "up" | "dn" | "strong" | null }
 

@@ -3,7 +3,7 @@ import type { GameCurve,
   Member, GameResult, ItemComment, CommentTargetType, RankingShift, FeedEntry, FeedPage, NewGameResult, SignupPayload, MemberCreatePayload, MemberStatus, MemberRole,
   ScreenKey, AppVersion, AppVersionStatus, AppVersionInfo,
   MapCanon, MapCatalog,
-  GameResultSlot, GameResultPage, GameResultStatsResponse, MemberStatsEntry, GameOutcome, GameType, StatsAllTypes, Race,
+  GameResultSlot, GameResultPage, GameResultStatsResponse, TeamBuildEntry, MemberStatsEntry, GameOutcome, GameType, StatsAllTypes, Race,
   ReplayNameClassificationEntry, ReplayNameKind, ReplayNameMappingEntry, ReplayNameMappingKind,
   League, LeagueListItem, LeagueCreatePayload, LeagueUpdatePayload,
   LeagueMatchSide, LeagueMatchSet, PlacementRound, PlacementRoundBrief, LeaguePoolKind, LeagueTeamCompositionEntry,
@@ -447,6 +447,12 @@ export const api = {
   /** 통계 필터가 고르게 할 값(2026-12-23) — 통계에 드는 판이 있는 달(새 달부터) · 모든 대표맵(통계에 드는 판이 많은 맵부터). */
   async getStatsFilters(): Promise<{ months: string[]; maps: MapCanon[] }> {
     return request<{ months: string[]; maps: MapCanon[] }>("/api/game-results/stats/filters");
+  },
+
+  /** 팀 구성하기 창의 재료(2026-12-25) — month 부터 거슬러 최근 기록이 있는 달의 인분. */
+  async getTeamBuild(params: { memberIds: string[]; month: string }): Promise<TeamBuildEntry[]> {
+    const qs = buildQuery({ memberIds: params.memberIds.join(","), month: params.month });
+    return (await request<{ members: TeamBuildEntry[] }>(`/api/game-results/stats/team-build${qs}`)).members;
   },
 
   /** 여러 달 래더 순위 한 번에(역대 퀸 · 순위 변동 · 2026-11-09) — 달("YYYY-MM") → 사람 줄(순위·전적만). */

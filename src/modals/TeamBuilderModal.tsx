@@ -16,8 +16,7 @@ import { normalizeSearchText } from "../utils/memberSearch";
 import { cx } from "../utils/format";
 import { currentMonthValue } from "../utils/date";
 import type { BalanceSplit } from "../utils/teamBalance";
-import { ALL_TYPES } from "../pages/stats/statQuery";
-import type { BaseRace, Member, Race, TierEntry } from "../types";
+import type { BaseRace, Member, Race, TeamBuildTier } from "../types";
 
 interface Row {
   member: Member;
@@ -36,14 +35,13 @@ interface Row {
   /** 종족별 인분(2026-10-31, 요청: "종족별 인분까지 계산해야지") — 종족마다 최신 달부터 거슬러 그 종족 기록이 있는 첫 달 것(없으면 전체 기간). */
   byRace: Partial<Record<string, RaceInbun>>;
 }
-interface RaceInbun { inbun: number; tier: number | null; plays: number; month: string }
+type RaceInbun = TeamBuildTier;
 /** 이 줄이 지금 서는 종족(주종 · 상한으로 바뀌면 부종)의 인분 — 그 종족 기록이 없으면 사람 인분. 팀 가름과 승률이 이 값을 쓴다. */
 const inbunOf = (r: Row): number | null => (r.race ? r.byRace[r.race]?.inbun : undefined) ?? r.inbun;
 const raceRec = (r: Row, race: string | null | undefined): RaceInbun | null => (race ? r.byRace[race] ?? null : null);
 
 /* (걷음 2026-11-15, 요청: "Q2 + 종족으로 옮기고 프로토스 제약은 없애") 프로토스 팀당 2명 상한(PROTOSS_CAP · 넘치면 부종 인분이 높은 사람부터 부종으로 · 2026-10-24) —
    승률 식에 종족 항이 들어가(utils/teamBalance RACE_LOGIT ★) 프로토스가 몰린 편은 그만큼 세게 쳐 저절로 고루 갈린다. 모두 주종으로 선다. */
-const RACE_ORDER: BaseRace[] = ["테란", "프로토스", "저그"];
 /** 티어 등급 문턱(sg-api tier.py TIER_MIN_GAMES) — 그보다 적으면 '표본 적음'. */
 const TIER_MIN_GAMES = 10;
 const inbunText = (v: number | null): string => (v === null ? "-" : `${v.toFixed(2)}인분`);
@@ -70,14 +68,8 @@ function RosterTeam({ ids, rows, right }: { ids: string[]; rows: Map<string, Row
 }
 
 /* ★ 인분은 **최신 달(이번 달)부터 거슬러 기록이 있는 첫 달**(2026-10-31, 요청: "이번 달 표본이 적거나 없으면 전달 · 없으면 그 전달" · "기준달은 그냥 최신달" ·
-   "최소 기준을 없애고 최근 기록 있는 달로") — 판 수 문턱 없이 그 달 내전 판(팀전 + 1:1 · 2026-12-23)이 있으면 그 달 인분. 최근 LOOKBACK_MONTHS 달에 없으면 전체 기간.
-   달별 인분은 통계 응답의 trend(달마다 tier.py 로 그 달 판만 셈). */
-const LOOKBACK_MONTHS = 6;
-const monthEnd = (ym: string): string => {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m, 0));
-  return `${ym}-${String(d.getUTCDate()).padStart(2, "0")}`;
-};
+   "최소 기준을 없애고 최근 기록 있는 달로") — 판 수 문턱 없이 그 달 내전 판(팀전 + 1:1 · 2026-12-23)이 있으면 그 달 인분. 최근 여섯 달에 없으면 전체 기간.
+   고르기는 서버가 한다(sg-api get_team_build · 2026-12-25). */
 const monthLabel = (ym: string): string => (ym === "all" ? "전체 기간" : `${Number(ym.slice(5))}월`);
 
 export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
@@ -94,41 +86,25 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
     if (active.length === 0) { setRows([]); return; }
     let dead = false;
     const memberIds = active.map((m) => m.id);
-    /* 한 번에 — 전체 기간(기준 달 끝까지 · 주종족과 마지막 수단의 인분) + 기준 달까지 LOOKBACK_MONTHS 달의 달별 줄(trend). */
-    api.getGameResultStats({ memberIds, matchType: ALL_TYPES, race: "all", dateTo: monthEnd(refMonth), trendMonths: LOOKBACK_MONTHS, tierByRace: true })
-      .then((res) => {
+    /* ★ 이 창이 쓰는 것만 서버가 골라 준다(2026-12-25, 지적: "통계의 팀 구성하기 로딩이 너무 느려서" — sg-api get_team_build ★). 옛: 전체 기간 통계 + 달별 줄을 통째로 받아 여기서 골랐다. */
+    api.getTeamBuild({ memberIds, month: refMonth })
+      .then((entries) => {
         if (dead) return;
-        const allBy = new Map(res.members.map((e) => [e.memberId, e]));
-        const months = Object.keys(res.trend ?? {}).filter((k) => k <= refMonth).sort().reverse();   // 기준 달부터 거슬러
-        const byMonth = new Map(months.map((k) => [k, new Map((res.trend?.[k] ?? []).map((e) => [e.memberId, e]))]));
+        const by = new Map(entries.map((e) => [e.memberId, e]));
         const list: Row[] = active.map((m) => {
-          const e = allBy.get(m.id);
-          const has = (t?: TierEntry | null): t is TierEntry => typeof t?.inbun === "number" && t.inbun > 0 && t.plays > 0;
-          let pick: { t: TierEntry; month: string } | null = null;
-          for (const k of months) { const t = byMonth.get(k)?.get(m.id)?.tier; if (has(t)) { pick = { t, month: k }; break; } }
-          if (!pick && has(e?.tier)) pick = { t: e!.tier!, month: "all" };
-          const race = e?.mostPlayedRace ?? null;
-          const altRace = e ? RACE_ORDER.filter((r) => r !== race && (e.byRace[r]?.plays ?? 0) > 0).sort((x, y) => e.byRace[y].plays - e.byRace[x].plays)[0] : undefined;
-          const a = altRace && e ? e.byRace[altRace] : undefined;
-          /* 종족별 — 종족마다 최신 달부터 그 종족 기록이 있는 첫 달 · 없으면 전체 기간(기준 달 끝까지). */
-          const byRace: Partial<Record<string, RaceInbun>> = {};
-          const races = new Set<string>([...Object.keys(e?.tierByRace ?? {}), ...months.flatMap((k) => Object.keys(byMonth.get(k)?.get(m.id)?.tierByRace ?? {}))]);
-          for (const rc of races) {
-            let got: RaceInbun | null = null;
-            for (const k of months) { const t = byMonth.get(k)?.get(m.id)?.tierByRace?.[rc]; if (has(t)) { got = { inbun: t.inbun!, tier: t.tier, plays: t.plays, month: k }; break; } }
-            const ta = e?.tierByRace?.[rc];
-            if (!got && has(ta)) got = { inbun: ta.inbun!, tier: ta.tier, plays: ta.plays, month: "all" };
-            if (got) byRace[rc] = got;
-          }
+          const e = by.get(m.id);
+          const pick = e?.pick ?? null;
+          const race = e?.race ?? null;
+          const byRace: Partial<Record<string, TeamBuildTier>> = e?.byRace ?? {};
           /* ★ 전체 티어가 없어졌다(2026-11-04 · 통계는 종족 티어만 · 서버도 전체 tier 를 안 싣는다) — 고를 수 있는지·인분은 **주종족 티어**로, 그 종족 기록이 없으면
              판이 가장 많은 종족의 티어로(종족도 그것으로 갈아 세운다). 옛 전체 티어(pick)는 옛 응답에서만 선다. (지적: "팀 구성하기 지금 조건이 뭐야? 비활성화돼 있어서") */
           const mainRec = race ? byRace[race] : undefined;
           const anyRace = mainRec ? race : (Object.entries(byRace).sort((x, y) => (y[1]?.plays ?? 0) - (x[1]?.plays ?? 0))[0]?.[0] as Race | undefined);
           const rec = mainRec ?? (anyRace ? byRace[anyRace] : undefined);
           return {
-            member: m, inbun: pick?.t.inbun ?? rec?.inbun ?? null, tier: pick?.t.tier ?? rec?.tier ?? null, plays: pick?.t.plays ?? rec?.plays ?? 0, month: pick?.month ?? rec?.month ?? "all",
+            member: m, inbun: pick?.inbun ?? rec?.inbun ?? null, tier: pick?.tier ?? rec?.tier ?? null, plays: pick?.plays ?? rec?.plays ?? 0, month: pick?.month ?? rec?.month ?? "all",
             race: mainRec || pick ? race : anyRace ?? race, blocked: !pick && !rec,
-            alt: altRace && a ? { race: altRace, plays: a.plays, winRate: a.winRate } : null,
+            alt: e?.alt ?? null,
             byRace,
           };
         });
