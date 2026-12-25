@@ -21,7 +21,6 @@ import { memberMatchesTerm, normalizeSearchText } from "../../utils/memberSearch
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { cx } from "../../utils/format";
 import { showToast } from "../../components/common/Toast";
-import StatsPoll from "../../components/stats/StatsPoll";
 import type { BaseRace, GameResultStatsResponse, Member, MemberStats, MemberStatsEntry, SummaryPart } from "../../types";
 
 /* (걷음 2026-11-17, 요청: 정렬 줄 왼쪽 "정렬 · 여러 기준 · 종합 WPA/티어" 제거) 정렬 자 이름(sortLabel · 정렬 줄 "정렬: 전체 승률 › APM") — 고른 자는 표 머리 화살표가 보인다. */
@@ -52,7 +51,7 @@ function chipsOfUrl(raw: string): string[] {
 const STATS_PAUSED = false;
 /* ★ 정확도 작업 알림(2026-11-13, 요청: "통계화면 반투명한 토스트 10초간 띄우기 · 현재 정확도 높이는 작업중이라 변경될 수 있다고") — 들어올 때마다 10초 · 반투명(뒤 표가 비친다) ·
    누르면 바로 닫힌다. 작업이 끝나면 false.
-   (2026-11-15 걷음, 요청: "통계 들어가면 지금 토스트 없애고 대신 아래쪽에 poll 뜨게" — components/stats/StatsPoll ★) */
+   (2026-11-15 걷음, 요청: "통계 들어가면 지금 토스트 없애고 대신 아래쪽에 poll 뜨게" · 그 설문도 2026-12-25 걷음, 요청: "설문조사 이제 제거" — 받은 답은 제어판 '설문 결과'에 남는다) */
 const ACCURACY_NOTICE = false;
 
 function StatsPausedNotice() {
@@ -464,7 +463,6 @@ export default function ClanStatsScreen() {
   return (
     <>
     {STATS_PAUSED && <StatsPausedNotice />}
-    {!STATS_PAUSED && <StatsPoll />}
     <div className={cx("scr-screen scr-stats-screen-v2", STATS_PAUSED && "is-paused")} inert={STATS_PAUSED}>
       <div className="scr-v2-toolbar">
         {/* ★ 팀 구성하기는 제목 줄 오른끝 · 기간 · 필터는 제목 한 줄 아래(2026-11-13, 요청: "팀 구성하기 버튼이 필터 안에 들어가 버림 · 밖으로 빼서 통계 타이틀 옆 오른쪽 ·
