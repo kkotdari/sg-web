@@ -4928,7 +4928,6 @@ input.scr-extshare-adm-pass { flex: 0 0 148px; }
 }
 .scr-tb-pick.is-on .scr-tb-pick-meta { color: rgba(255, 255, 255, 0.78); }
 .scr-tb-pick.is-on .scr-tb-thin { color: #ffd6d6; }
-.scr-tb-pick.is-off { opacity: 0.45; cursor: not-allowed; }
 .scr-tb-pick-name { flex: 1 1 auto; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scr-tb-pick-meta { flex: 0 0 auto; font-size: 11.5px; color: var(--text-dim); }
 .scr-tb-thin { font-weight: 700; color: var(--loss); }

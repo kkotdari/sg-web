@@ -20,8 +20,8 @@ import type { BaseRace, Member, Race, TeamBuildTier } from "../types";
 
 interface Row {
   member: Member;
-  /** 몇 인분(티어의 잣대) — 기준 달부터 거슬러 판이 넉넉한 첫 달 것(아래 pickMonth ★). 없으면 고를 수 없다. */
-  inbun: number | null;
+  /** 몇 인분(티어의 잣대) — 기준 달부터 거슬러 판이 넉넉한 첫 달 것. 기록이 없으면 1인분(아래 noRecord ★). */
+  inbun: number;
   tier: number | null;
   /** 인분을 잰 판 수(그 달 · 또는 전체 기간). */
   plays: number;
@@ -29,7 +29,8 @@ interface Row {
   month: string;
   /** 주종족(가장 많이 한 종족 · 전체 기간) — 결과 로스터의 종족 글자 · 승률 식의 종족 항(teamBalance RACE_LOGIT ★). */
   race: Race | null;
-  blocked: boolean;
+  /** ★ 기록 없는 사람(2026-12-25, 요청: "팀구성하기 기록없는사람도 선택가능하게 하고 1인분으로") — 평균 한 사람 몫(1인분)으로 고른다. 옛: 고를 수 없었다(흐린 칩). */
+  noRecord: boolean;
   /** 부종(두 번째로 많이 한 종족) — 목록에 작게 보인다. */
   alt: { race: BaseRace; plays: number; winRate: number } | null;
   /** 종족별 인분(2026-10-31, 요청: "종족별 인분까지 계산해야지") — 종족마다 최신 달부터 거슬러 그 종족 기록이 있는 첫 달 것(없으면 전체 기간). */
@@ -37,14 +38,15 @@ interface Row {
 }
 type RaceInbun = TeamBuildTier;
 /** 이 줄이 지금 서는 종족(주종 · 상한으로 바뀌면 부종)의 인분 — 그 종족 기록이 없으면 사람 인분. 팀 가름과 승률이 이 값을 쓴다. */
-const inbunOf = (r: Row): number | null => (r.race ? r.byRace[r.race]?.inbun : undefined) ?? r.inbun;
+const inbunOf = (r: Row): number => (r.race ? r.byRace[r.race]?.inbun : undefined) ?? r.inbun;
 const raceRec = (r: Row, race: string | null | undefined): RaceInbun | null => (race ? r.byRace[race] ?? null : null);
 
 /* (걷음 2026-11-15, 요청: "Q2 + 종족으로 옮기고 프로토스 제약은 없애") 프로토스 팀당 2명 상한(PROTOSS_CAP · 넘치면 부종 인분이 높은 사람부터 부종으로 · 2026-10-24) —
    승률 식에 종족 항이 들어가(utils/teamBalance RACE_LOGIT ★) 프로토스가 몰린 편은 그만큼 세게 쳐 저절로 고루 갈린다. 모두 주종으로 선다. */
 /** 티어 등급 문턱(sg-api tier.py TIER_MIN_GAMES) — 그보다 적으면 '표본 적음'. */
 const TIER_MIN_GAMES = 10;
-const inbunText = (v: number | null): string => (v === null ? "-" : `${v.toFixed(2)}인분`);
+const NO_RECORD_INBUN = 1;
+const inbunText = (v: number): string => `${v.toFixed(2)}인분`;
 
 /** 결과의 한쪽 — 경기 결과의 로스터(GameResultSides)와 같은 꼴: 아바타 · 이름 · 종족 글자 · 티어 · 인분. */
 function RosterTeam({ ids, rows, right }: { ids: string[]; rows: Map<string, Row>; right?: boolean }) {
@@ -54,11 +56,11 @@ function RosterTeam({ ids, rows, right }: { ids: string[]; rows: Map<string, Row
       {members.map((r) => (
         <div key={r.member.id} className="scr-roster-block">
           <div className="scr-roster-row">
-            <span className="scr-roster-person" title={((rr) => (rr ? `${r.race} ${monthLabel(rr.month)} · ${inbunText(rr.inbun)} · ${rr.plays}판` : `${monthLabel(r.month)} · ${inbunText(r.inbun)} · ${r.plays}판`))(raceRec(r, r.race))}>
+            <span className="scr-roster-person" title={r.noRecord ? `기록 없음 · ${inbunText(r.inbun)}` : ((rr) => (rr ? `${r.race} ${monthLabel(rr.month)} · ${inbunText(rr.inbun)} · ${rr.plays}판` : `${monthLabel(r.month)} · ${inbunText(r.inbun)} · ${r.plays}판`))(raceRec(r, r.race))}>
               <Avatar member={r.member} size={20} />
               <span className="scr-roster-name">{r.member.nickname}</span>
-              <RaceBadge race={r.race ?? ""} size={16} circleLetter className="scr-team-name-race" />
-              <span className="scr-tb-roster-ib">{(inbunOf(r) ?? 0).toFixed(2)}</span>
+              {r.race && <RaceBadge race={r.race} size={16} circleLetter className="scr-team-name-race" />}
+              <span className="scr-tb-roster-ib">{inbunOf(r).toFixed(2)}</span>
             </span>
           </div>
         </div>
@@ -102,13 +104,13 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
           const anyRace = mainRec ? race : (Object.entries(byRace).sort((x, y) => (y[1]?.plays ?? 0) - (x[1]?.plays ?? 0))[0]?.[0] as Race | undefined);
           const rec = mainRec ?? (anyRace ? byRace[anyRace] : undefined);
           return {
-            member: m, inbun: pick?.inbun ?? rec?.inbun ?? null, tier: pick?.tier ?? rec?.tier ?? null, plays: pick?.plays ?? rec?.plays ?? 0, month: pick?.month ?? rec?.month ?? "all",
-            race: mainRec || pick ? race : anyRace ?? race, blocked: !pick && !rec,
+            member: m, inbun: pick?.inbun ?? rec?.inbun ?? NO_RECORD_INBUN, tier: pick?.tier ?? rec?.tier ?? null, plays: pick?.plays ?? rec?.plays ?? 0, month: pick?.month ?? rec?.month ?? "all",
+            race: mainRec || pick ? race : anyRace ?? race, noRecord: !pick && !rec,
             alt: e?.alt ?? null,
             byRace,
           };
         });
-        list.sort((a, b) => Number(a.blocked) - Number(b.blocked) || (b.inbun ?? 0) - (a.inbun ?? 0) || a.member.nickname.localeCompare(b.member.nickname));
+        list.sort((a, b) => Number(a.noRecord) - Number(b.noRecord) || b.inbun - a.inbun || a.member.nickname.localeCompare(b.member.nickname));
         setRows(list);
       })
       .catch((e: Error) => { if (!dead) { setRows([]); showAlert(e.message || "내전 기록을 불러오지 못했어요."); } });
@@ -116,18 +118,17 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
   }, [members, refMonth]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = useMemo(() => new Map((rows ?? []).map((r) => [r.member.id, r])), [rows]);
-  const pickable = useMemo(() => (rows ?? []).filter((r) => !r.blocked), [rows]);
+  const list = useMemo(() => rows ?? [], [rows]);
   const pickedSet = useMemo(() => new Set(picked), [picked]);
-  const allPicked = pickable.length > 0 && pickable.every((r) => pickedSet.has(r.member.id));
+  const allPicked = list.length > 0 && list.every((r) => pickedSet.has(r.member.id));
   /* ★ 고른 사람은 **제자리에서 색만**(2026-10-31, 지적: "선택 시 스크롤이 위로 올라가서 불편") — 2026-10-24 의 '누르면 맨 위로'를 되물렸다:
      누른 칩이 목록 맨 위로 옮겨 가며 보던 자리가 튀었다. 목록은 인분 차례 그대로 · 고른 칩은 강조색. */
-  const ordered = rows ?? [];
   /* 이름 검색(요청: "맨 위에 이름으로 검색창 · 자동완성 · 엔터 누르면 바로 추가") — 칩 입력의 자동완성을 빌리고 담긴 값은 바로 고름으로 옮긴다(칸은 늘 비어 있다). */
-  const searchOpts = useMemo<ChipOpt[]>(() => pickable.filter((r) => !pickedSet.has(r.member.id)).map((r) => ({ value: r.member.nickname, member: r.member })), [pickable, pickedSet]);
+  const searchOpts = useMemo<ChipOpt[]>(() => list.filter((r) => !pickedSet.has(r.member.id)).map((r) => ({ value: r.member.nickname, member: r.member })), [list, pickedSet]);
   const addByName = (names: string[]): void => {
     const name = names[names.length - 1];
     if (!name) return;
-    const hit = pickable.find((r) => normalizeSearchText(r.member.nickname) === normalizeSearchText(name));
+    const hit = list.find((r) => normalizeSearchText(r.member.nickname) === normalizeSearchText(name));
     if (!hit) return;
     setPicked((prev) => (prev.includes(hit.member.id) ? prev : [hit.member.id, ...prev]));
   };
@@ -135,10 +136,10 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
   const toggle = (id: string): void => setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev]));
 
   const build = (): void => {
-    const picked0 = pickable.filter((r) => pickedSet.has(r.member.id));
+    const picked0 = list.filter((r) => pickedSet.has(r.member.id));
     if (picked0.length < 2) { showAlert("두 명 이상 골라 주세요."); return; }
     const rowsMap = new Map(picked0.map((r) => [r.member.id, r]));
-    const players = picked0.map((r) => ({ id: r.member.id, inbun: inbunOf(r) ?? 1, race: r.race }));
+    const players = picked0.map((r) => ({ id: r.member.id, inbun: inbunOf(r), race: r.race }));
     const out = buildTeams(players, 40);
     if (out.splits.length === 0) { showAlert("팀을 나누지 못했어요."); return; }
     /* ★ 다른 조합은 **승리 확률이 가장 반반에 가까운 것과 같은(%p 반올림) 것만**(2026-10-24 요청 "최소 승리 확률 차 1개 또는 동률인 경우만"). */
@@ -150,7 +151,7 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
 
   const split = result ? result.splits[result.at] : null;
   const resRows = result?.rows ?? byId;
-  const sumInbun = (ids: string[]): number => ids.reduce((s, id) => { const r = resRows.get(id); return s + (r ? inbunOf(r) ?? 0 : 0); }, 0);
+  const sumInbun = (ids: string[]): number => ids.reduce((s, id) => { const r = resRows.get(id); return s + (r ? inbunOf(r) : 0); }, 0);
 
   return createPortal(
     <div className="scr-modal-overlay">
@@ -217,26 +218,26 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
               </div>
               <div className="scr-tb-pickhead">
                 <span className="scr-tb-picked">{picked.length}명 선택</span>
-                {pickable.length > 0 && (
+                {list.length > 0 && (
                   <SelectAllToggle
                     className="scr-tb-all" all={allPicked} count={picked.length}
-                    onToggle={() => setPicked(allPicked ? [] : pickable.map((r) => r.member.id))}
+                    onToggle={() => setPicked(allPicked ? [] : list.map((r) => r.member.id))}
                   />
                 )}
               </div>
 
               <ul className="scr-tb-pick-list">
                 {rows.length === 0 && <li className="scr-tb-empty">회원이 없어요</li>}
-                {ordered.map((r) => (
+                {list.map((r) => (
                   <li key={r.member.id}>
                     <button
-                      type="button" disabled={r.blocked} aria-pressed={pickedSet.has(r.member.id)}
-                      className={cx("scr-tb-pick", r.blocked && "is-off", pickedSet.has(r.member.id) && "is-on")}
+                      type="button" aria-pressed={pickedSet.has(r.member.id)}
+                      className={cx("scr-tb-pick", pickedSet.has(r.member.id) && "is-on")}
                       onClick={() => toggle(r.member.id)}
                     >
                       <Avatar member={r.member} size={22} />
                       <span className="scr-tb-pick-name">{r.member.nickname}</span>
-                      {r.blocked ? (
+                      {r.noRecord ? (
                         <span className="scr-tb-pick-meta">기록 없음</span>
                       ) : (
                         <span className="scr-tb-pick-meta">
@@ -256,7 +257,7 @@ export default function TeamBuilderModal({ onClose }: { onClose: () => void }) {
               </ul>
 
               <div className="scr-tb-actions">
-                <span className="scr-tb-hint">통계 티어의 인분(기록이 있는 가장 최근 달)으로 승리 확률이 가장 반반에 가깝게 · 홀수면 n : n+1</span>
+                <span className="scr-tb-hint">통계 티어의 인분(기록이 있는 가장 최근 달 · 없으면 1인분)으로 승리 확률이 가장 반반에 가깝게 · 홀수면 n : n+1</span>
                 <button
                   type="button" className="scr-rect-btn"
                   disabled={picked.length < 2} onClick={build}
